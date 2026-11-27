@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panchnama Assist: TRAINING DRAFT</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>Panchnama Assist</h1>
+    <p class="tagline">Voice-first draft seizure-inventory prototype &middot; Hindi/Hinglish voice input</p>
+  </div>
+  <div class="draft-banner" role="note">TRAINING DRAFT &middot; NOT AN OFFICIAL RECORD &middot; FICTIONAL DATA ONLY</div>
+</header>
+
+<nav class="tabs" aria-label="Views">
+  <button class="tab active" data-view="capture">1 &middot; Capture</button>
+  <button class="tab" data-view="review">2 &middot; Review &amp; correction</button>
+  <button class="tab" data-view="inventory">3 &middot; Draft inventory</button>
+</nav>
+
+<main>
+  <section id="view-capture" class="view active">
+    <h2>Capture</h2>
+    <p class="hint">Speak or type items as you would say them, for example <em>&ldquo;2 kilo RDX baramad hui&rdquo;</em> or several in one sentence.
+       If a detail is missing, the tool asks &mdash; it never guesses.</p>
+
+    <div class="input-row">
+      <label for="command">Voice input</label>
+      <input id="command" type="text" autocomplete="off"
+             placeholder="Dictate or type here&hellip;">
+      <button id="send">Process input</button>
+    </div>
+    <p class="mic-note" id="input-mode-note">
+      Input mode: <strong id="input-mode">typed / simulated (clearly labelled)</strong>.
+      On a supported device, text dictated with Wispr Flow into this field is accepted as dictated text.
+      This prototype does not detect accents or background noise by itself.
+    </p>
+
+    <div class="replay-box">
+      <h3>Simulated test input <span class="tag-warn">scripted, NOT live voice</span></h3>
+      <p class="hint">Predefined fictional commands, one per click. Clearly labelled simulation, never presented as live speech.</p>
+      <div class="scenario-row"><span class="scenario-label">Fictional scenario:</span><span id="scenario-buttons"></span></div>
+      <div id="replay-buttons"></div>
+    </div>
+
+    <div class="readback">
+      <h3>Read-back</h3>
+      <p id="readback-text" aria-live="polite">&mdash;</p>
+      <p class="limitation" id="tts-note">Spoken read-back uses your device's speech synthesis when available;
+         otherwise the text above is the read-back. Digit-by-digit reading applies to identifiers.</p>
+    </div>
+
+    <h3>Session log</h3>
+    <ol id="log" class="log"></ol>
+  </section>
+
+  <section id="view-review" class="view">
+    <h2>Review &amp; correction</h2>
+    <p class="hint">Each row is in one of three states:
+      <span class="badge proposed">proposed</span>
+      <span class="badge unresolved">unresolved</span>
+      <span class="badge confirmed">confirmed</span>.
+      Confirmation applies only to the displayed version &mdash; any correction clears it and asks again.</p>
+    <table id="items-table" aria-label="Items">
+      <thead><tr>
+        <th>#</th><th>Transcript</th><th>Extracted details</th><th>Suggested classification</th><th>Status</th><th>Actions</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="cash-panel">
+      <h3>Cash by denomination <span class="tag-info">system-calculated total</span></h3>
+      <p class="hint">Say <em>&ldquo;500 rupaye ke 4 note&rdquo;</em> or <em>&ldquo;4 x 200&rdquo;</em>.
+         Totals are calculated in code; a mismatch with the spoken total is flagged, never silently accepted.</p>
+      <ul id="denoms"></ul>
+      <p class="cash-total-row">Calculated total: &#8377;<span id="cash-total">0</span></p>
+      <div class="input-row">
+        <input id="spoken-total" type="text" inputmode="numeric" placeholder="Spoken total (check only)">
+        <button id="check-total">Compare with spoken total</button>
+      </div>
+      <p id="cash-flag" class="limitation"></p>
+    </div>
+  </section>
+
+  <section id="view-inventory" class="view">
+    <h2>Draft inventory</h2>
+    <p class="hint">Unresolved fields stay clearly marked in the export &mdash; never invented, never marked
+       &ldquo;fully confirmed&rdquo;. Format and checksum checks catch some entry errors; they do not prove authenticity.</p>
+    <div class="input-row">
+      <label for="identifier">Identifier check (digits read one by one)</label>
+      <input id="identifier" type="text" placeholder="e.g. IMEI 001122334455">
+      <button id="check-id">Check &amp; read digits</button>
+    </div>
+    <p id="id-result" aria-live="polite"></p>
+    <div class="draft-paper">
+      <div class="draft-head">DRAFT SEIZURE INVENTORY &middot; TRAINING DOCUMENT &middot; NOT AN OFFICIAL RECORD</div>
+      <pre id="draft-output"></pre>
+    </div>
+    <div class="actions">
+      <button id="refresh-draft">Refresh draft</button>
+      <button id="print-draft">Print / save PDF</button>
+      <button id="download-json" class="secondary">Download JSON</button>
+      <button id="reset" class="danger">Reset (clears all fictional entries)</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Prototype for a hackathon. Uses fictional training data only. Not an official record; does not replace
+     audiovisual recording, signatures, eSakshya or legal procedure. A passed format check is never proof of authenticity.</p>
+</footer>
+
+<script src="fictional-cases.js"></script>
+<script src="parser.js"></script>
+<script src="inventory.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

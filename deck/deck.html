@@ -1,0 +1,92 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@page { size: 1280px 720px; margin: 0; } html, body { margin: 0; }
+body { margin: 0; font-family: "DejaVu Sans", sans-serif; color: #0f172a; }
+.slide { width: 1280px; height: 720px; page-break-after: always; padding: 70px 90px; box-sizing: border-box; background: #ffffff; position: relative; }
+.slide:last-child { page-break-after: avoid; }
+.banner { position: absolute; top: 0; left: 0; right: 0; background: #b91c1c; color: #fff; font-weight: 700; font-size: 20px; padding: 10px 90px; }
+h1 { color: #1e3a8a; font-size: 54px; margin: 30px 0 10px; }
+h2 { color: #1e3a8a; font-size: 40px; margin: 24px 0 18px; border-bottom: 4px solid #1d4ed8; padding-bottom: 10px; }
+p, li { font-size: 26px; line-height: 1.45; }
+ul { margin: 8px 0; } li { margin: 10px 0; }
+.sub { color: #475569; font-size: 26px; }
+.small { font-size: 20px; color: #475569; }
+.kicker { color: #1d4ed8; font-weight: 700; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; margin-top: 40px; }
+.title-slide { background: #1e3a8a; color: #fff; }
+.title-slide h1 { color: #fff; font-size: 64px; margin-top: 120px; }
+.title-slide .sub { color: #bfdbfe; }
+.title-slide .kicker { color: #93c5fd; }
+em { color: #1d4ed8; font-style: normal; font-weight: 700; }
+</style></head><body>
+
+<div class="slide title-slide">
+  <div class="kicker">Build for Bharat · Round 2 · Theme: Public infrastructure and civic services</div>
+  <h1>Panchnama Assist</h1>
+  <p class="sub">Turning spoken field observations into structured, human-verified records - without losing information or hiding uncertainty. A voice-first tool for Hindi-speaking police personnel: speak, check, correct, confirm.</p>
+  <p class="sub" style="margin-top:60px">Prototype built with fictional training data only. It produces a clearly marked draft for human review; it is not an official record and does not replace any legal procedure.</p>
+</div>
+
+<div class="slide">
+  <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
+  <h2>Problem and solution</h2>
+  <p><b>Who has the problem.</b> Personnel preparing a seizure inventory type every description, quantity and identifier into a form, often in a second language, while also handling the items in front of them. Each item means another round of typing, and mistakes in quantities or identifiers are easy to make and hard to catch later.</p>
+  <p><b>How the product solves it.</b> The officer speaks each item ("<em>2 kilo RDX baramad hui</em>"). The tool proposes fields, asks a short question when something is missing instead of guessing, reads values back (identifiers digit by digit), and only a human confirms. Any correction clears the confirmation and asks again. The main task is done by speaking, not by a microphone button on a form.</p>
+</div>
+
+<div class="slide">
+  <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
+  <h2>Who it is for, and how many</h2>
+  <ul>
+    <li><b>Primary users:</b> Hindi-speaking police personnel who prepare seizure inventories at station level.</li>
+    <li><b>Scale:</b> India has more than 17,000 police stations (PIB reports 17,798 stations on CCTNS as of Feb 2026). Seizure memos are routine station work, so even a conservative estimate means lakhs of item entries every year. This is an estimate, stated as one.</li>
+    <li><b>First reachable users:</b> training institutions and academies, where a fictional-data tool can be tried without touching real cases.</li>
+    <li><b>Adjacent users later:</b> other departments that seize and inventory goods (excise, forest, transport), subject to their own reviews.</li>
+  </ul>
+</div>
+
+<div class="slide">
+  <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
+  <h2>Core flow (one flow, end to end)</h2>
+  <ul>
+    <li><b>Speak:</b> "2 kilo RDX baramad hui" → proposed row: 2 kg, RDX, suggested category "explosive" (classifies the words said, never the substance).</li>
+    <li><b>Clarify:</b> "teen kilo ganja" without a unit → "<em>Which unit for 3?</em>" Ambiguous "teen ya chaar" → the user chooses. Several items in one sentence → split into separate proposed entries, each confirmed on its own; anything unclear is asked about, never merged.</li>
+    <li><b>Read back:</b> fields shown and read aloud; identifiers kept as exact strings, read digit by digit, leading zeros preserved.</li>
+    <li><b>Confirm or correct:</b> "confirm item" / "galat hai" / "item do ki quantity chaar karo". Every edit clears the previous confirmation.</li>
+    <li><b>Export:</b> a printable draft and a JSON export where unresolved rows stay visibly marked; cash totals computed in code and flagged against a spoken total.</li>
+  </ul>
+</div>
+
+<div class="slide">
+  <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
+  <h2>What it depends on, and what if it breaks</h2>
+  <ul>
+    <li><b>Wispr Flow</b> for voice dictation into the command field. If Flow is unavailable or becomes costly, typed input and a clearly labelled scripted replay keep the full workflow usable; the tool never depends on a paid API to function.</li>
+    <li><b>Device speech synthesis</b> for spoken read-back. If unavailable, the visible text is the read-back and the limitation is shown, not hidden.</li>
+    <li><b>No AI model dependency:</b> extraction is a small documented grammar plus a Hindi/English number lexicon running locally. It cannot hallucinate, and its limits are stated.</li>
+    <li><b>Main risk is over-trust:</b> a suggested category or a clean read-back could be treated as verified fact. Mitigations: mandatory human confirmation, visible unresolved states, a permanent training-draft label, and honest wording on every screen.</li>
+  </ul>
+</div>
+
+<div class="slide">
+  <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
+  <h2>Validation, honestly reported</h2>
+  <ul>
+    <li><b>59 of 59 automated tests pass (100%)</b> on fictional held-out data kept separate from development examples.</li>
+    <li>Tests cover: field extraction accuracy, clarification instead of guessed values, ambiguity held for user choice, multi-item splitting (including clarify-then-split), digit-exact identifiers with leading zeros, cash arithmetic and spoken-total mismatch flags, duplicate identifier detection, correction invalidating confirmation, JSON export markings, and draft labelling.</li>
+    <li><b>Known limits:</b> multi-item splitting is conservative (unclear sentences get a question, not a merge); keyword-based categories reflect words, not substances; read-back enables human verification but cannot prove the original value was right; no persistence beyond the session.</li>
+    <li>Not yet validated with real users, accents, noise or legal review, and we say so.</li>
+  </ul>
+</div>
+
+<div class="slide">
+  <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
+  <h2>Launch plan</h2>
+  <ul>
+    <li><b>Now (hackathon):</b> public repo that starts with one command and no secret keys; 3-minute honest demo showing a failure being corrected before confirmation.</li>
+    <li><b>Next 4 weeks:</b> publish the test report; run structured pilots with training institutions on fictional cases; measure completion time, corrections per item and identifier accuracy against manual entry.</li>
+    <li><b>Next quarter:</b> user research with practitioners; accent and noise testing; widen the documented grammar and languages based on evidence.</li>
+    <li><b>Before any real-world use:</b> legal and security review, fit with approved devices and evidence processes, and clear separation from official records. No field claims until then.</li>
+  </ul>
+  <p class="small">Panchnama Assist: a draft inventory aid, not an official record. Fictional data only.</p>
+</div>
+
+</body></html>

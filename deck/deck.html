@@ -15,14 +15,16 @@ ul { margin: 8px 0; } li { margin: 10px 0; }
 .title-slide h1 { color: #fff; font-size: 64px; margin-top: 120px; }
 .title-slide .sub { color: #bfdbfe; }
 .title-slide .kicker { color: #93c5fd; }
+li.t { font-size: 20px; line-height: 1.35; margin: 6px 0; }
 em { color: #1d4ed8; font-style: normal; font-weight: 700; }
 </style></head><body>
 
 <div class="slide title-slide">
-  <div class="kicker">Build for Bharat · Round 2 · Theme: Public infrastructure and civic services</div>
+  <div class="kicker">India Runs on Voice · Round 2 · Theme: Public infrastructure and civic services</div>
   <h1>Panchnama Assist</h1>
   <p class="sub">Turning spoken field observations into structured, human-verified records - without losing information or hiding uncertainty. A voice-first tool for Hindi-speaking police personnel: speak, check, correct, confirm.</p>
-  <p class="sub" style="margin-top:60px">Prototype built with fictional training data only. It produces a clearly marked draft for human review; it is not an official record and does not replace any legal procedure.</p>
+  <p class="sub" style="margin-top:50px"><b style="color:#fff">What this is not:</b> not an official record, not legal advice, not validated on real cases, voices or accents. Fictional training data only. It produces a clearly marked draft that a human checks and confirms.</p>
+  <p class="sub" style="margin-top:20px"><b style="color:#fff">Its signature behaviour:</b> when it is unsure, it asks instead of guessing.</p>
 </div>
 
 <div class="slide">
@@ -38,6 +40,7 @@ em { color: #1d4ed8; font-style: normal; font-weight: 700; }
   <ul>
     <li><b>Primary users:</b> Hindi-speaking police personnel who prepare seizure inventories at station level.</li>
     <li><b>Scale:</b> India has more than 17,000 police stations (PIB reports 17,798 stations on CCTNS as of Feb 2026). Seizure memos are routine station work, so even a conservative estimate means lakhs of item entries every year. This is an estimate, stated as one.</li>
+    <li><b>Example user (illustrative persona, not a real person):</b> a station-level Sub-Inspector who writes a 20-item seizure memo after a raid, on a shared computer, typing Hindi names and numbers in English letters, and rechecking every quantity by hand at the end.</li>
     <li><b>First reachable users:</b> training institutions and academies, where a fictional-data tool can be tried without touching real cases.</li>
     <li><b>Adjacent users later:</b> other departments that seize and inventory goods (excise, forest, transport), subject to their own reviews.</li>
   </ul>
@@ -69,11 +72,12 @@ em { color: #1d4ed8; font-style: normal; font-weight: 700; }
 <div class="slide">
   <div class="banner">TRAINING DRAFT PROTOTYPE · FICTIONAL DATA ONLY</div>
   <h2>Validation, honestly reported</h2>
-  <ul>
-    <li><b>59 of 59 automated tests pass (100%)</b> on fictional held-out data kept separate from development examples.</li>
-    <li>Tests cover: field extraction accuracy, clarification instead of guessed values, ambiguity held for user choice, multi-item splitting (including clarify-then-split), digit-exact identifiers with leading zeros, cash arithmetic and spoken-total mismatch flags, duplicate identifier detection, correction invalidating confirmation, JSON export markings, and draft labelling.</li>
-    <li><b>Known limits:</b> multi-item splitting is conservative (unclear sentences get a question, not a merge); keyword-based categories reflect words, not substances; read-back enables human verification but cannot prove the original value was right; no persistence beyond the session.</li>
-    <li>Not yet validated with real users, accents, noise or legal review, and we say so.</li>
+  <ul style="margin-top:0">
+    <li><b>59 of 59 automated tests pass</b> on fictional held-out data kept separate from development examples.</li>
+    <li><b>Noisy-input check, 24 of 24 as designed:</b> on 24 deliberately messy fictional utterances (dropped units, filler words, run-on items, mid-sentence corrections), 10 were parsed, 13 triggered a question, 1 was a command, and none was silently guessed. It also showed gaps (for example "do sau" and "kilogram" long form trigger a question), listed in the repo.</li>
+    <li class="t">Tests cover: field extraction accuracy, clarification instead of guessed values, ambiguity held for user choice, multi-item splitting (including clarify-then-split), digit-exact identifiers with leading zeros, cash arithmetic and spoken-total mismatch flags, duplicate identifier detection, correction invalidating confirmation, JSON export markings, and draft labelling.</li>
+    <li class="t"><b>Known limits:</b> multi-item splitting is conservative (unclear sentences get a question, not a merge); keyword-based categories reflect words, not substances; read-back enables human verification but cannot prove the original value was right; no persistence beyond the session.</li>
+    <li class="t">Not yet validated with real users, accents, noise or legal review, and we say so.</li>
   </ul>
 </div>
 

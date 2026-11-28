@@ -47,21 +47,7 @@
 
   const IDENTIFIERS = ['001122334455667', 'SIM-00912', 'imei 861234567890123', '007'];
 
-  // Scripted replay scenarios: fictional commands only, clearly labelled
-  // simulation, never presented as live speech.
-  const REPLAY_SCENARIOS = [
-    { id: 'A', label: 'Scenario A: narcotics seizure', commands: [
-      '2 kilo RDX baramad hui', 'teen kilo ganja', 'confirm item',
-      'item do ki quantity chaar karo', 'teen ya chaar kilo charas',
-      'chaar', '500 rupaye ke 4 note', '4 x 200', 'dobara padho', 'kal raat ko pakda gaya'
-    ] },
-    { id: 'B', label: 'Scenario B: electronics + cash', commands: [
-      'do piece mobile phone aur ek piece laptop', '2000 rupaye ke 3 note',
-      'confirm item', 'item do ki quantity teen karo', 'dobara padho'
-    ] }
-  ];
-
-  const api = { DEV, HELD_OUT, CORRECTION_COMMANDS, IDENTIFIERS, REPLAY_SCENARIOS };
+  const api = { DEV, HELD_OUT, CORRECTION_COMMANDS, IDENTIFIERS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PanchnamaData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

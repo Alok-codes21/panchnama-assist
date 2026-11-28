@@ -1,4 +1,4 @@
-/* Panchnama Assist - UI wiring. Fictional data only. */
+/* Panchnama Assist - app UI wiring (tab architecture). Fictional data only. */
 (function () {
   'use strict';
   const P = window.PanchnamaParser;
@@ -8,16 +8,69 @@
 
   const $ = function (id) { return document.getElementById(id); };
 
-  // Tabs
-  document.querySelectorAll('.tab').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      document.querySelectorAll('.tab').forEach(function (b) { b.classList.remove('active'); });
-      document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
-      btn.classList.add('active');
-      $('view-' + btn.dataset.view).classList.add('active');
-      if (btn.dataset.view === 'inventory') refreshDraft();
+  const TABS = ['record', 'items', 'draft'];
+  let current = 'record';
+  let animateScreens = false; // first render is instant; taps animate
+
+  function showTab(name, pushHash) {
+    if (TABS.indexOf(name) === -1) name = 'record';
+    current = name;
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
+    const scr = $('tab-' + name);
+    if (!animateScreens) {
+      scr.style.animation = 'none';
+      requestAnimationFrame(function () { scr.style.animation = ''; });
+    }
+    scr.classList.add('active');
+    document.querySelectorAll('.tabbar .tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.tab === name);
     });
+    document.body.classList.toggle('on-dark', name === 'record');
+    // a toast belongs to the screen it fired on; never carry it across tabs
+    clearTimeout(toastTimer);
+    $('toast').hidden = true;
+    if (name === 'items') renderItems();
+    if (name === 'draft') refreshDraft();
+    if (pushHash !== false && location.hash !== '#/' + name) location.hash = '/' + name;
+    $('tab-' + name).scrollTop = 0;
+    if (animateScreens) { // user-initiated switch: move focus to the screen title for screen readers
+      const title = scr.querySelector('.page-title');
+      if (title) title.focus({ preventScroll: true });
+    }
+  }
+
+  document.querySelectorAll('.tabbar .tab').forEach(function (t) {
+    t.addEventListener('click', function () { showTab(t.dataset.tab); });
   });
+  window.addEventListener('hashchange', function () {
+    const name = (location.hash || '').replace(/^#\//, '');
+    if (name && name !== current && TABS.indexOf(name) !== -1) showTab(name, false);
+  });
+
+  /* ---------- toast ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  /* ---------- assistant voice ---------- */
+  function speak(text) {
+    // The assistant bubble replaces the prompt slot instead of stacking under it.
+    const prompt = $('prompt-line');
+    if (prompt) prompt.hidden = true;
+    $('assistant-bubble').hidden = false;
+    $('readback-text').textContent = text;
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN';
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    }
+  }
 
   function log(msg) {
     const li = document.createElement('li');
@@ -25,72 +78,366 @@
     $('log').prepend(li);
   }
 
-  function speak(text) {
-    $('readback-text').textContent = text;
-    if ('speechSynthesis' in window) {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN';
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-      $('tts-note').textContent = 'Spoken read-back via device speech synthesis (hi-IN). If you hear nothing, the text above is the read-back.';
+  /* ---------- device-local login gate ----------
+     Officer ID + PIN, stored only in this browser's localStorage (salted hash).
+     Honest scope: keeps casual eyes off the screen; not real security. Unlocked
+     state lives in sessionStorage, so closing the tab locks the device again. */
+  const AUTH = {
+    KEY: 'pa.profiles', LAST: 'pa.lastProfile', ONBOARDED: 'pa.onboarded', SESS: 'pa.unlocked',
+    mode: 'returning', currentId: null, misses: 0, missesId: null, lockTimer: null,
+  };
+  let deepLinked = false;
+
+  function readProfiles() {
+    try { return JSON.parse(localStorage.getItem(AUTH.KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function writeProfiles(p) { localStorage.setItem(AUTH.KEY, JSON.stringify(p)); }
+  function lockoutKey(id) { return 'pa.lockout.' + id; }
+  function lockoutRemaining(id) {
+    const until = +(localStorage.getItem(lockoutKey(id)) || 0);
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  }
+  function pinHash(salt, pin) {
+    const str = salt + ':' + pin;
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (buf) {
+        return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+      });
+    }
+    // Non-secure-context fallback (file:// etc.): FNV-1a, deterrent only.
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return Promise.resolve('fnv1a-' + h.toString(16));
+  }
+  function initials(id) {
+    const c = id.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    return (c[0] || 'P') + (c[1] || '');
+  }
+  function setLocked(locked) {
+    $('login').hidden = !locked;
+    if (locked) { $('onboarding').hidden = true; $('profile-sheet').hidden = true; }
+  }
+  function setupLogin() {
+    const profiles = readProfiles();
+    const ids = Object.keys(profiles);
+    const last = localStorage.getItem(AUTH.LAST);
+    AUTH.mode = ids.length ? 'returning' : 'create';
+    if (AUTH.mode === 'create') {
+      $('login-title').textContent = 'Create your device profile';
+      $('login-sub').textContent = 'An officer profile is required before any feature. It never leaves this device.';
+      $('login-submit').textContent = 'Create profile';
+      $('pin-confirm-row').hidden = false;
+      $('login-switch').hidden = true;
+      $('login-id').readOnly = false;
+      $('login-id').value = '';
     } else {
-      $('tts-note').textContent = 'Spoken output unavailable on this device: the text above IS the read-back. Limitation shown, not hidden.';
+      $('login-title').textContent = 'Officer sign in';
+      $('login-sub').textContent = 'Enter your PIN to continue on this device.';
+      $('login-submit').textContent = 'Unlock';
+      $('pin-confirm-row').hidden = true;
+      if (last && profiles[last]) { $('login-id').value = last; $('login-id').readOnly = true; }
+      $('login-switch').hidden = !$('login-id').readOnly;
+    }
+    $('login-error').textContent = '';
+    $('login-pin').value = ''; $('login-pin-confirm').value = '';
+    setLocked(true);
+    setTimeout(function () { ($('login-id').readOnly ? $('login-pin') : $('login-id')).focus(); }, 60);
+  }
+  function startLockoutCountdown(id) {
+    const btn = $('login-submit');
+    btn.disabled = true;
+    clearInterval(AUTH.lockTimer);
+    AUTH.lockTimer = setInterval(function () {
+      const r = lockoutRemaining(id);
+      if (r <= 0) {
+        clearInterval(AUTH.lockTimer);
+        btn.disabled = false;
+        $('login-error').textContent = '';
+      } else {
+        $('login-error').textContent = 'Too many wrong tries. Try again in ' + r + 's.';
+      }
+    }, 500);
+  }
+  function enterApp(id, isNew) {
+    AUTH.currentId = id;
+    sessionStorage.setItem(AUTH.SESS, id);
+    localStorage.setItem(AUTH.LAST, id);
+    $('profile-btn').textContent = initials(id);
+    $('profile-btn').hidden = false;
+    $('profile-oid').textContent = id;
+    setLocked(false);
+    log('Profile ' + id + (isNew ? ' created on this device.' : ' signed in on this device.'));
+    if (localStorage.getItem(AUTH.ONBOARDED) || deepLinked) {
+      $('onboarding').hidden = true;
+    } else {
+      $('onboarding').hidden = false;
+    }
+    if (!deepLinked) showTab('record');
+  }
+
+  $('pin-toggle').addEventListener('click', function () {
+    const f = $('login-pin');
+    const show = f.type === 'password';
+    f.type = show ? 'text' : 'password';
+    this.textContent = show ? 'Hide' : 'Show';
+    this.setAttribute('aria-pressed', String(show));
+    this.setAttribute('aria-label', show ? 'Hide PIN' : 'Show PIN');
+    f.focus();
+  });
+  $('login-switch').addEventListener('click', function () {
+    $('login-id').readOnly = false;
+    $('login-id').select();
+    this.hidden = true;
+    $('login-sub').textContent = 'Sign in with any officer profile saved on this device.';
+  });
+  $('login-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    const id = $('login-id').value.trim();
+    const pin = $('login-pin').value;
+    const err = $('login-error');
+    if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{1,23}$/.test(id)) {
+      err.textContent = 'Officer ID: 2-24 letters, digits, dot, dash or space.';
+      return;
+    }
+    if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'PIN must be 4-6 digits.'; return; }
+    if (lockoutRemaining(id) > 0) { startLockoutCountdown(id); return; }
+    const profiles = readProfiles();
+    const existing = profiles[id];
+    if (AUTH.mode === 'create' || !existing) {
+      if (existing) {
+        AUTH.mode = 'returning';
+        err.textContent = 'This officer ID already has a profile here. Enter its PIN.';
+        $('pin-confirm-row').hidden = true;
+        $('login-submit').textContent = 'Unlock';
+        return;
+      }
+      if (pin !== $('login-pin-confirm').value) { err.textContent = 'PINs do not match.'; return; }
+      const salt = Array.from(crypto.getRandomValues(new Uint8Array(8)))
+        .map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+      pinHash(salt, pin).then(function (hash) {
+        profiles[id] = { salt: salt, hash: hash, createdAt: new Date().toISOString() };
+        writeProfiles(profiles);
+        enterApp(id, true);
+      });
+      return;
+    }
+    pinHash(existing.salt, pin).then(function (hash) {
+      if (hash !== existing.hash) {
+        AUTH.misses = (AUTH.missesId === id ? AUTH.misses : 0) + 1;
+        AUTH.missesId = id;
+        const left = 5 - AUTH.misses;
+        if (left <= 0) {
+          localStorage.setItem(lockoutKey(id), String(Date.now() + 30000));
+          AUTH.misses = 0;
+          startLockoutCountdown(id);
+        } else {
+          err.textContent = 'PIN does not match this profile. ' + left + ' ' + (left === 1 ? 'try' : 'tries') + ' left.';
+        }
+        return;
+      }
+      AUTH.misses = 0;
+      localStorage.removeItem(lockoutKey(id));
+      enterApp(id, false);
+    });
+  });
+
+  /* ---------- profile sheet / lock ---------- */
+  $('profile-btn').addEventListener('click', function () { $('profile-sheet').hidden = false; });
+  $('sheet-close').addEventListener('click', function () { $('profile-sheet').hidden = true; });
+  $('profile-sheet').addEventListener('click', function (ev) { if (ev.target === this) this.hidden = true; });
+  $('lock-now').addEventListener('click', function () {
+    sessionStorage.removeItem(AUTH.SESS);
+    location.reload();
+  });
+
+  /* ---------- onboarding ---------- */
+  $('fiction-ok').addEventListener('change', function () {
+    $('begin-record').disabled = !$('fiction-ok').checked;
+  });
+  $('begin-record').addEventListener('click', function () {
+    const label = ($('case-chip-label').textContent || 'Training Case 001').trim();
+    $('draft-head').textContent =
+      'DRAFT SEIZURE INVENTORY \u00B7 ' + label.toUpperCase() +
+      ' \u00B7 TRAINING DOCUMENT \u00B7 NOT AN OFFICIAL RECORD';
+    localStorage.setItem(AUTH.ONBOARDED, '1');
+    $('onboarding').hidden = true;
+    showTab('record');
+  });
+
+  /* ---------- microphone (Web Speech API, hi-IN) ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  let listening = false;
+  let baseText = '';
+
+  function buzz(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+
+  /* Scrolling canvas waveform (21st.dev / ElevenLabs UI pattern): real mic levels when
+     getUserMedia works, synthetic activity values otherwise. Live timer while listening. */
+  const wave = { raf: null, stream: null, ctx: null, analyser: null, timer: null, t0: 0, samples: [] };
+  const waveCanvas = $('wave-canvas');
+  const waveCtx = waveCanvas.getContext('2d');
+
+  function drawWave(samples) {
+    const W = waveCanvas.width, H = waveCanvas.height;
+    waveCtx.clearRect(0, 0, W, H);
+    const barW = 5, gap = 6, step = barW + gap;
+    const n = Math.min(samples.length, Math.floor(W / step));
+    waveCtx.fillStyle = '#E9E6DF';
+    for (let i = 0; i < n; i++) {
+      const v = samples[samples.length - n + i];
+      const h = Math.max(4, Math.min(H - 8, v * (H - 8)));
+      const x = W - (n - i) * step;
+      const y = (H - h) / 2;
+      waveCtx.beginPath();
+      if (waveCtx.roundRect) waveCtx.roundRect(x, y, barW, h, barW / 2);
+      else waveCtx.rect(x, y, barW, h);
+      waveCtx.fill();
     }
   }
-
-  function renderItems() {
-    const tbody = document.querySelector('#items-table tbody');
-    tbody.innerHTML = '';
-    inv.items.forEach(function (item) {
-      const tr = document.createElement('tr');
-      const statusClass = item.status === 'confirmed' ? 'confirmed' : (item.status === 'unresolved' ? 'unresolved' : 'proposed');
-      tr.innerHTML =
-        '<td>' + item.id + '</td>' +
-        '<td>“' + escapeHtml(item.transcript) + '”</td>' +
-        '<td>' + escapeHtml(I.describe(item)) + '</td>' +
-        '<td>' + escapeHtml(item.category) + '<br><small>classifies the words said, not the substance</small></td>' +
-        '<td><span class="badge ' + statusClass + '">' + item.status + '</span></td>' +
-        '<td class="actions">' +
-          '<button data-act="confirm" data-id="' + item.id + '">Confirm</button>' +
-          '<button data-act="reject" data-id="' + item.id + '">Correct entry</button>' +
-          '<button data-act="read" data-id="' + item.id + '">Read back</button>' +
-        '</td>';
-      tbody.appendChild(tr);
-    });
-    tbody.querySelectorAll('button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        const id = parseInt(b.dataset.id, 10);
-        if (b.dataset.act === 'confirm') { log(I.confirmItem(inv, id)); }
-        if (b.dataset.act === 'reject') { log(I.rejectItem(inv, id)); }
-        if (b.dataset.act === 'read') {
-          const item = I.getItem(inv, id);
-          if (item) speak('Item ' + item.id + ': ' + I.describe(item) + '. Category ' + item.category + '.');
-        }
-        renderItems(); renderCash(); refreshDraft();
-      });
-    });
-    renderCash();
+  function drawWaveIdle() { drawWave(new Array(40).fill(0.04)); }
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function stopWave() {
+    if (wave.raf) cancelAnimationFrame(wave.raf);
+    wave.raf = null;
+    if (wave.timer) clearInterval(wave.timer);
+    wave.timer = null;
+    if (wave.stream) wave.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (wave.ctx) wave.ctx.close().catch(function () {});
+    wave.stream = null; wave.ctx = null; wave.analyser = null;
+    wave.samples = [];
+    drawWaveIdle();
+  }
+  async function startWave() {
+    stopWave();
+    wave.t0 = Date.now();
+    let analyser = null, data = null;
+    try {
+      wave.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      wave.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = wave.ctx.createMediaStreamSource(wave.stream);
+      wave.analyser = wave.ctx.createAnalyser();
+      wave.analyser.fftSize = 128;
+      src.connect(wave.analyser);
+      analyser = wave.analyser;
+      data = new Uint8Array(analyser.frequencyBinCount);
+    } catch (e) { analyser = null; }
+    (function tick() {
+      let v;
+      if (analyser) {
+        analyser.getByteFrequencyData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        v = sum / data.length / 255;
+      } else {
+        const t = (Date.now() - wave.t0) / 1000;
+        v = 0.1 + 0.22 * Math.abs(Math.sin(t * 2.3) + 0.6 * Math.sin(t * 4.1)) * 0.6 + Math.random() * 0.06;
+      }
+      wave.samples.push(v);
+      if (wave.samples.length > 120) wave.samples.shift();
+      drawWave(wave.samples);
+      wave.raf = requestAnimationFrame(tick);
+    })();
+    wave.timer = setInterval(function () {
+      $('mic-status').innerHTML = '<span class="rec-dot">\u25CF</span> ' + fmtTime(Date.now() - wave.t0) + ' \u00B7 Listening\u2026 tap to stop';
+    }, 250);
   }
 
-  function renderCash() {
-    const ul = $('denoms');
-    ul.innerHTML = '';
-    inv.cashDenoms.forEach(function (d) {
-      const li = document.createElement('li');
-      li.textContent = d.count + ' x ₹' + d.denom + ' = ₹' + (d.count * d.denom);
-      ul.appendChild(li);
-    });
-    $('cash-total').textContent = String(I.cashTotal(inv));
+  function setMicState(state, statusText) {
+    const mic = $('mic');
+    mic.classList.toggle('listening', state === 'listening');
+    mic.disabled = state === 'processing';
+    $('mic-status').textContent = statusText;
   }
 
-  function refreshDraft() { $('draft-output').textContent = I.exportDraft(inv); }
+  function showMicError(text, canRetry) {
+    $('mic-error-text').textContent = text;
+    $('mic-error').hidden = false;
+    $('mic-retry').hidden = !canRetry;
+  }
+
+  if (!SR) {
+    $('mic-zone').hidden = true;
+    $('waveform').hidden = true;
+    $('mic-status').hidden = true;
+    showMicError('Voice capture isn\u2019t available in this browser. Type below, or dictate with Wispr Flow, then tap "Check this item".', false);
+  } else {
+    rec = new SR();
+    rec.lang = 'hi-IN';
+    rec.interimResults = true;
+    rec.continuous = false;
+
+    rec.onresult = function (e) {
+      let interim = '', final = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) final += t; else interim += t;
+      }
+      $('command').value = (baseText + final + interim).trim();
+      if (final) {
+        $('input-mode').textContent = 'live microphone (browser speech-to-text)';
+        baseText = ($('command').value + ' ');
+      }
+      updateSendState();
+    };
+    rec.onerror = function (e) {
+      listening = false;
+      setMicState('idle', 'Tap to speak');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        showMicError('Microphone blocked. Allow access in your browser, or type below.', true);
+      } else if (e.error === 'no-speech') {
+        showMicError('I didn\u2019t hear anything. Try again, or type below.', true);
+      } else if (e.error === 'network') {
+        showMicError('Speech service unreachable (network). Type below, or dictate with Wispr Flow.', true);
+      } else {
+        showMicError('Voice capture failed (' + e.error + '). Type below, or try again.', true);
+      }
+    };
+    rec.onend = function () {
+      listening = false;
+      stopWave();
+      setMicState('idle', 'Tap to speak');
+    };
+
+    $('mic').addEventListener('click', async function () {
+      $('mic-error').hidden = true;
+      buzz(12);
+      if (listening) { rec.stop(); stopWave(); setMicState('idle', 'Tap to speak'); return; }
+      baseText = $('command').value ? $('command').value + ' ' : '';
+      try {
+        rec.start();
+        listening = true;
+        setMicState('listening', 'Listening\u2026');
+        startWave();
+      } catch (err) {
+        showMicError('Voice capture could not start. Type below, or dictate with Wispr Flow.', true);
+      }
+    });
+    $('mic-retry').addEventListener('click', function () {
+      $('mic-error').hidden = true;
+      $('mic').click();
+    });
+  }
+
+  /* ---------- record tab: input handling ---------- */
+  function updateSendState() {
+    $('send').disabled = !$('command').value.trim();
+  }
+  $('command').addEventListener('input', function () {
+    $('input-mode').textContent = 'typed / dictated';
+    updateSendState();
+  });
 
   function handle(text) {
     if (!text.trim()) { speak('Nothing was heard. Please repeat.'); return; }
     if (inv.pending) {
       const msg = I.answerPending(inv, text, P);
       log(msg); speak(msg);
-      renderItems(); refreshDraft();
+      renderItems();
+      if (!inv.pending) toast('Saved - confirm it in Items');
       return;
     }
     const cmd = P.parseCommand(text);
@@ -99,12 +446,11 @@
       if (cmd.action === 'readAgain') {
         const item = I.getItem(inv, null);
         msg = item ? 'Item ' + item.id + ': ' + I.describe(item) : 'No item recorded yet.';
-        speak(msg); log(msg);
-      } else if (cmd.action === 'confirm') { msg = I.confirmItem(inv, cmd.index); log(msg); speak(msg); }
-      else if (cmd.action === 'reject') { msg = I.rejectItem(inv, cmd.index); log(msg); speak(msg); }
-      else if (cmd.action === 'correctQuantity') { msg = I.correctQuantity(inv, cmd.index, cmd.quantity); log(msg); speak(msg); }
-      else if (cmd.action === 'denomination') { msg = I.addDenomination(inv, cmd.denom, cmd.count); log(msg); speak(msg); }
-      renderItems(); refreshDraft();
+      } else if (cmd.action === 'confirm') { msg = I.confirmItem(inv, cmd.index); }
+      else if (cmd.action === 'reject') { msg = I.rejectItem(inv, cmd.index); }
+      else if (cmd.action === 'correctQuantity') { msg = I.correctQuantity(inv, cmd.index, cmd.quantity); }
+      else if (cmd.action === 'denomination') { msg = I.addDenomination(inv, cmd.denom, cmd.count); }
+      log(msg); speak(msg); renderItems();
       return;
     }
     const r = P.parseItemStatement(text);
@@ -112,53 +458,119 @@
     log(msg);
     if (r.kind === 'item') {
       const item = I.getItem(inv, null);
-      speak('Item ' + item.id + ': ' + I.describe(item) + '. Please confirm in the review step.');
+      buzz(20);
+      speak('Item ' + item.id + ': ' + I.describe(item) + '. Please confirm it in the Items tab.');
+      toast('Item ' + item.id + ' added - confirm it in Items');
     } else {
-      speak(msg);
+      speak(msg); // clarification question or rejection stays on this screen
     }
-    renderItems(); refreshDraft();
+    renderItems();
   }
 
   $('send').addEventListener('click', function () {
-    const v = $('command').value; $('command').value = '';
+    const v = $('command').value; $('command').value = ''; baseText = '';
+    updateSendState();
     handle(v);
   });
-  $('command').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; handle(v); }
-  });
 
-  // Scripted replay: clearly labelled testing aid, never live voice.
-  const SCENARIOS = (window.PanchnamaData && window.PanchnamaData.REPLAY_SCENARIOS) || [];
-  function loadScenario(sc) {
-    $('replay-buttons').innerHTML = '';
-    sc.commands.forEach(function (cmd) {
-      const b = document.createElement('button');
-      b.textContent = '\u25B6 ' + cmd;
-      b.addEventListener('click', function () {
-        log('[SIMULATED, scripted, not live voice] ' + cmd);
-        $('input-mode').textContent = 'scripted simulation (labelled)';
-        handle(cmd);
-      });
-      $('replay-buttons').appendChild(b);
-    });
-    document.querySelectorAll('#scenario-buttons button').forEach(function (b) {
-      b.classList.toggle('active-scenario', b.dataset.sc === sc.id);
+  /* ---------- items tab ---------- */
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
   }
-  SCENARIOS.forEach(function (sc) {
-    const b = document.createElement('button');
-    b.textContent = sc.label;
-    b.dataset.sc = sc.id;
-    b.addEventListener('click', function () { loadScenario(sc); });
-    $('scenario-buttons').appendChild(b);
-  });
-  if (SCENARIOS.length) loadScenario(SCENARIOS[0]);
+
+  function renderItems() {
+    const list = $('items-list');
+    list.innerHTML = '';
+    $('items-empty').hidden = inv.items.length > 0;
+    const badge = $('items-count');
+    badge.hidden = inv.items.length === 0;
+    badge.textContent = String(inv.items.length);
+    $('items-subtitle').textContent = inv.items.length === 0
+      ? 'Confirm every line before it reaches the draft'
+      : inv.items.length + ' captured \u00B7 ' + inv.items.filter(function (i) { return i.status === 'confirmed'; }).length + ' confirmed';
+    inv.items.forEach(function (item) {
+      const statusClass = item.status === 'confirmed' ? 'confirmed' : (item.status === 'unresolved' ? 'unresolved' : 'proposed');
+      const card = document.createElement('div');
+      card.className = 'item-card' + (item.status === 'confirmed' ? ' done' : ' needs');
+      card.style.animationDelay = (Math.min(item.id, 8) * 40) + 'ms';
+      card.innerHTML =
+        '<span class="item-num">' + String(item.id).padStart(2, '0') + '</span>' +
+        '<div class="item-top">' +
+          '<p class="item-desc">' + escapeHtml(I.describe(item)) + '</p>' +
+          '<span class="badge ' + statusClass + '">' + item.status + '</span>' +
+        '</div>' +
+        '<p class="item-transcript">&ldquo;' + escapeHtml(item.transcript) + '&rdquo;</p>' +
+        '<p class="item-cat">' + escapeHtml(item.category) + ' &middot; classifies the words said, not the substance</p>' +
+        '<div class="item-actions">' +
+          (item.status === 'confirmed'
+            ? '<button class="confirm-btn" disabled tabindex="-1">Confirmed</button>'
+            : '<button class="confirm-btn" data-act="confirm" data-id="' + item.id + '">Confirm</button>') +
+          '<button class="fix-btn" data-act="reject" data-id="' + item.id + '">Fix by voice</button>' +
+          '<button class="read-btn" data-act="read" data-id="' + item.id + '">Read back</button>' +
+        '</div>';
+      list.appendChild(card);
+    });
+    list.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const id = parseInt(b.dataset.id, 10);
+        if (b.dataset.act === 'confirm') {
+          log(I.confirmItem(inv, id));
+          buzz(15);
+          const el = b.closest('.item-card');
+          if (el) el.classList.add('just-confirmed');
+        }
+        if (b.dataset.act === 'reject') {
+          log(I.rejectItem(inv, id));
+          speak('Item ' + id + ' marked for correction. Say the correction, for example "item ' + id + ' ki quantity chaar karo".');
+          showTab('record');
+          renderItems();
+          return;
+        }
+        if (b.dataset.act === 'read') {
+          const item = I.getItem(inv, id);
+          if (item) speak('Item ' + item.id + ': ' + I.describe(item) + '. Category ' + item.category + '.');
+        }
+        renderItems(); refreshDraft();
+      });
+    });
+    renderCash();
+  }
+
+  $('empty-record').addEventListener('click', function () { showTab('record'); });
+
+  function renderCash() {
+    const ul = $('denoms');
+    ul.innerHTML = '';
+    inv.cashDenoms.forEach(function (d) {
+      const li = document.createElement('li');
+      li.textContent = d.count + ' x \u20B9' + d.denom + ' = \u20B9' + (d.count * d.denom);
+      ul.appendChild(li);
+    });
+    $('cash-total').textContent = String(I.cashTotal(inv));
+  }
 
   $('check-total').addEventListener('click', function () {
     const n = parseInt(($('spoken-total').value || '').replace(/\D/g, ''), 10);
     if (isNaN(n)) { $('cash-flag').textContent = 'Enter the spoken total as a number.'; return; }
     $('cash-flag').textContent = I.checkCashAgainstSpoken(inv, n);
   });
+
+  /* ---------- draft tab ---------- */
+  function refreshDraft() {
+    $('draft-output').textContent = I.exportDraft(inv);
+    const confirmed = inv.items.filter(function (i) { return i.status === 'confirmed'; }).length;
+    const ex = $('download-json');
+    const note = $('export-note');
+    if (confirmed === 0) {
+      ex.disabled = true;
+      if (note) note.textContent = 'Nothing to export yet. A draft needs at least one confirmed item; unresolved fields stay marked in the export.';
+    } else {
+      ex.disabled = false;
+      if (note) note.textContent = '';
+    }
+  }
 
   $('check-id').addEventListener('click', function () {
     const v = $('identifier').value;
@@ -171,10 +583,15 @@
     speak('Digits: ' + digits);
   });
 
-  $('refresh-draft').addEventListener('click', refreshDraft);
-  $('print-draft').addEventListener('click', function () { window.print(); });
   $('download-json').addEventListener('click', function () {
-    const blob = new Blob([I.exportJSON(inv)], { type: 'application/json' });
+    let blob;
+    try {
+      blob = new Blob([I.exportJSON(inv)], { type: 'application/json' });
+    } catch (err) {
+      toast('Export failed: ' + err.message);
+      log('Export failed: ' + err.message);
+      return;
+    }
     const a2 = document.createElement('a');
     a2.href = URL.createObjectURL(blob);
     a2.download = 'panchnama-draft-TRAINING-FICTIONAL.json';
@@ -182,20 +599,59 @@
     URL.revokeObjectURL(a2.href);
     log('JSON draft downloaded (training draft, fictional data).');
   });
+  $('print-draft').addEventListener('click', function () { window.print(); });
+
+  let resetArmed = false;
+  let resetTimer = null;
   $('reset').addEventListener('click', function () {
+    if (!resetArmed) {
+      resetArmed = true;
+      $('reset').textContent = 'Tap again to confirm reset';
+      resetTimer = setTimeout(function () {
+        resetArmed = false;
+        $('reset').textContent = 'Start over (clears all fictional entries)';
+      }, 3000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    resetArmed = false;
+    $('reset').textContent = 'Start over (clears all fictional entries)';
     inv = I.createInventory();
     $('log').innerHTML = ''; $('id-result').textContent = ''; $('cash-flag').textContent = '';
-    $('spoken-total').value = ''; $('identifier').value = '';
+    $('spoken-total').value = ''; $('identifier').value = ''; $('command').value = ''; baseText = '';
+    updateSendState();
     renderItems(); refreshDraft();
+    $('prompt-line').hidden = false;
+    $('assistant-bubble').hidden = true;
     speak('Reset done. State the first item.');
+    $('prompt-line').hidden = false;
+    $('assistant-bubble').hidden = true;
+    $('onboarding').hidden = false;
   });
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
+  /* ---------- init ---------- */
+  renderItems(); refreshDraft(); updateSendState();
+  drawWaveIdle();
+
+  const startName = (location.hash || '').replace(/^#\//, '');
+  const params = new URLSearchParams(location.search);
+
+  // Deep links skip the onboarding sheet (never the login gate).
+  deepLinked = TABS.indexOf(startName) !== -1 || params.get('skipintro') === '1';
+  if (deepLinked) {
+    $('onboarding').hidden = true;
+    showTab(TABS.indexOf(startName) !== -1 ? startName : 'record');
+  } else {
+    showTab('record');
   }
 
-  renderItems(); refreshDraft();
-  speak('Panchnama Assist ready. State the first item.');
+  // Login gate: every feature sits behind a device-local profile.
+  const sessionId = sessionStorage.getItem(AUTH.SESS);
+  if (sessionId && readProfiles()[sessionId]) {
+    enterApp(sessionId, false);
+  } else {
+    sessionStorage.removeItem(AUTH.SESS);
+    setupLogin();
+  }
+  animateScreens = true;
 })();

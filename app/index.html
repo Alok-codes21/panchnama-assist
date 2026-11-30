@@ -108,6 +108,7 @@
 
       <div class="assistant-bubble" id="assistant-bubble" aria-live="polite" hidden>
         <span id="readback-text">Panchnama Assist ready. State the first item.</span>
+        <button class="link-dark" id="read-aloud" type="button">Read aloud</button>
       </div>
 
       <div class="mic-error-card" id="mic-error" hidden>
@@ -125,11 +126,13 @@
         </button>
       </div>
       <p id="mic-status" class="mic-status" aria-live="polite">Tap to speak</p>
+      <button class="lang-toggle" id="lang-toggle" type="button" hidden></button>
 
       <div class="transcript-card">
-        <label for="command">Voice &middot; tap to correct</label>
+        <label for="command">What was heard &middot; edit it, or just type here</label>
         <textarea id="command" rows="3" autocomplete="off" spellcheck="false"
-                  placeholder="Speak, dictate with Wispr Flow, or type&hellip;"></textarea>
+                  placeholder="Tap the mic and speak, or type here, or use your keyboard mic / Wispr Flow&hellip;"></textarea>
+        <p class="type-hint">Mic not working? Type or dictate straight into this box, then tap Check this item.</p>
       </div>
       <span id="input-mode" hidden>typed</span>
 

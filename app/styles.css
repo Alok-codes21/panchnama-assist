@@ -176,7 +176,7 @@ main { flex: 1; overflow: hidden; position: relative; }
 
 .btn-glow {
   margin-top: 16px;
-  width: 100%; min-height: 54px; border: none; border-radius: 2px; position: sticky; bottom: 10px; z-index: 5;
+  width: 100%; min-height: 54px; border: none; border-radius: 2px; position: relative; z-index: 1;
   background: linear-gradient(160deg, var(--blue-bright) 0%, var(--blue) 60%);
   color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0.1px; cursor: pointer;
   box-shadow: 0 6px 22px rgba(37, 99, 235, 0.45);
@@ -524,3 +524,9 @@ body:not(.on-dark) .tab { color: var(--muted); }
 .item-actions { gap: 6px; }
 .item-actions .confirm-btn, .item-actions .fix-btn { padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .item-actions .read-btn { white-space: nowrap; font-size: 12.5px; }
+
+.lang-toggle { display: block; margin: -10px auto 14px; background: none; border: 0; color: var(--dark-muted); font-family: var(--mono); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; padding: 6px 10px; }
+.type-hint { margin: 8px 0 0; font-size: 12px; color: var(--dark-muted); }
+
+#tab-record:has(.mic-error-card:not([hidden])) .mic-stage { margin-top: 8px; width: 108px; height: 108px; }
+#tab-record:has(.mic-error-card:not([hidden])) .wave-canvas { height: 28px; }

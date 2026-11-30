@@ -29,7 +29,7 @@
 
   // Keyword -> suggested category. Reflects the words said, not the substance.
   const CATEGORY_KEYWORDS = [
-    [/\b(rdx|bomb|barood|explosive|dynamite|grenade|ili?d)\b/i, 'explosive'],
+    [/\b(rdx|bomb|barood|explosive|dynamite|grenade|ied)\b/i, 'explosive'],
     [/\b(ganja|charas|heroin|smack|afim|opium|cocaine|mdma|nasha|drugs?)\b/i, 'narcotic'],
     [/\b(pistol|bandook|revolver|gun|rifle|katta|chaaku|chaku|knife|katar|talwar|cartridge|goli|ammo)\b/i, 'weapon'],
     [/\b(cash|naqd|nagad|rupaye|rupees?|paisa|paise|note|notes?)\b/i, 'cash'],
@@ -38,8 +38,51 @@
 
   const FILLER = /\b(baramad|bramad|jabt|zebt|hui|hua|hue|mila|mile|kiya|gaya|hai|se|ka|ki|ke|aur|item|the)\b/gi;
 
+  // Devanagari -> canonical Latin words. Chrome's hi-IN recogniser often returns Devanagari;
+  // this finite word list maps it onto the same documented grammar. Unlisted words pass through.
+  const DEVANAGARI_WORDS = {
+    // numbers
+    'एक': 'ek', 'दो': 'do', 'तीन': 'teen', 'चार': 'chaar', 'पांच': 'paanch', 'पाँच': 'paanch',
+    'छह': 'chhe', 'छः': 'chhe', 'छे': 'chhe', 'सात': 'saat', 'आठ': 'aath', 'नौ': 'nau', 'दस': 'das',
+    'ग्यारह': 'gyarah', 'बारह': 'barah', 'तेरह': 'terah', 'चौदह': 'chaudah', 'पंद्रह': 'pandrah',
+    'पन्द्रह': 'pandrah', 'सोलह': 'solah', 'सत्रह': 'satrah', 'अठारह': 'atharah', 'उन्नीस': 'unnis',
+    'बीस': 'bees', 'पच्चीस': 'pachchees', 'तीस': 'tees', 'चालीस': 'chalees', 'पचास': 'pachaas', 'सौ': 'sau',
+    // units
+    'किलो': 'kilo', 'किलोग्राम': 'kilo', 'किग्रा': 'kilo', 'ग्राम': 'gram', 'लीटर': 'litre',
+    'पीस': 'piece', 'नग': 'nag', 'पैकेट': 'packet', 'बोतल': 'botal', 'डिब्बा': 'dibba', 'मीटर': 'meter',
+    // items
+    'आरडीएक्स': 'rdx', 'आर डी एक्स': 'rdx', 'गांजा': 'ganja', 'गाँजा': 'ganja', 'चरस': 'charas',
+    'हेरोइन': 'heroin', 'अफीम': 'afim', 'कोकीन': 'cocaine', 'नशा': 'nasha', 'बम': 'bomb', 'बारूद': 'barood',
+    'पिस्तौल': 'pistol', 'पिस्टल': 'pistol', 'बंदूक': 'bandook', 'बन्दूक': 'bandook', 'रिवॉल्वर': 'revolver',
+    'कट्टा': 'katta', 'कट्टे': 'katta', 'चाकू': 'chaaku', 'तलवार': 'talwar', 'कारतूस': 'cartridge', 'गोली': 'goli',
+    'मोबाइल': 'mobile', 'फोन': 'phone', 'लैपटॉप': 'laptop', 'सिम': 'sim', 'चार्जर': 'charger',
+    'नकद': 'naqd', 'रुपये': 'rupaye', 'रुपए': 'rupaye', 'रुपया': 'rupaye', 'नोट': 'note', 'नोटों': 'note', 'पैसे': 'paise',
+    // grammar words
+    'और': 'aur', 'या': 'ya', 'बरामद': 'baramad', 'हुई': 'hui', 'हुआ': 'hua', 'हुए': 'hue', 'जब्त': 'jabt',
+    'ज़ब्त': 'zebt', 'मिला': 'mila', 'मिले': 'mile', 'किया': 'kiya', 'गया': 'gaya', 'है': 'hai', 'से': 'se',
+    'का': 'ka', 'की': 'ki', 'के': 'ke', 'आइटम': 'item', 'गुना': 'guna', 'कन्फर्म': 'confirm', 'कन्फ़र्म': 'confirm',
+    'कर': 'kar', 'टोटल': 'total', 'एक्स': 'x', 'रीड': 'read', 'रिपीट': 'repeat', 'अगेन': 'again',
+    'कंफर्म': 'confirm', 'रूपये': 'rupaye', 'रूपए': 'rupaye', 'लिटर': 'litre', 'बॉक्स': 'box',
+    'गलत': 'galat', 'दोबारा': 'dobara', 'फिर': 'phir', 'पढ़ो': 'padho', 'बताओ': 'batao', 'बोलो': 'bolo',
+    'क्वांटिटी': 'quantity', 'मात्रा': 'quantity', 'करो': 'karo', 'रखो': 'rakho'
+  };
+  const DEV_MAP = {};
+  Object.keys(DEVANAGARI_WORDS).forEach(function (k) { DEV_MAP[k.normalize('NFC')] = DEVANAGARI_WORDS[k]; });
+  const DEV_DIGITS = '०१२३४५६७८९';
+
+  function mapDevanagari(text) {
+    let t = String(text || '').normalize('NFC');
+    if (!/[\u0900-\u097F]/.test(t)) return t;
+    t = t.replace(/[०-९]/g, function (d) { return String(DEV_DIGITS.indexOf(d)); });
+    t = t.replace(/आर\s*डी\s*एक्स/g, 'आरडीएक्स');
+    return t.split(/\s+/).map(function (tok) {
+      const bare = tok.replace(/[,;!?।.]+$/g, '');
+      return Object.prototype.hasOwnProperty.call(DEV_MAP, bare) ? DEV_MAP[bare] : tok;
+    }).join(' ');
+  }
+
   function normalize(text) {
-    return String(text || '').toLowerCase().replace(/[,;!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+    return mapDevanagari(text).toLowerCase().replace(/[,;!?।]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function toNumber(token) {

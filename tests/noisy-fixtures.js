@@ -19,8 +19,8 @@ const FIXTURES = [
   { text: '5 kg ganja seized', accept: ['item:ganja', 'asks'], note: '"seized" outside filler lexicon' },
   { text: 'ek mobile phone aur do sim card', accept: ['item:mobile', 'asks'], note: 'multi-item with English nouns' },
   // Devanagari tokens mixed in: parser must not guess; a question is correct.
-  { text: '2 किलो आरडीएक्स बरामद', accept: ['asks'], note: 'Devanagari item words: must ask, never guess' },
-  { text: 'तीन किलो गांजा', accept: ['asks'], note: 'fully Devanagari: must ask' },
+  { text: '2 किलो आरडीएक्स बरामद', accept: ['item:rdx'], note: 'Devanagari item words: mapped by the documented Devanagari word list' },
+  { text: 'तीन किलो गांजा', accept: ['item:ganja'], note: 'fully Devanagari: mapped by the documented word list' },
   // Number-word variants.
   { text: 'paanch kilo gaja', accept: ['item:gaja', 'asks'], note: 'ganja->gaja' },
   { text: 'das gram heroin mila', accept: ['item:heroin'], note: 'number word das' },

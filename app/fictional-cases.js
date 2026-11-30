@@ -18,13 +18,13 @@
   // Held-out tests (never used while tuning the grammar).
   const HELD_OUT = [
     { text: 'do kilo charas baramad hui', expect: { kind: 'item', quantity: 2, unit: 'kg', description: 'charas', category: 'narcotic' } },
-    { text: 'ek katta aur chhe cartridge', expect: { kind: 'compound' } },
+    { text: 'ek katta aur chhe cartridge', expect: { kind: 'multiItem' } },
     { text: 'teen litre sharab ki botal', expect: { kind: 'item', quantity: 3, unit: 'litre' } },
     { text: 'saat bottle', expect: { kind: 'missingDescription', quantity: 7, unit: 'bottle' } },
     { text: 'paanch kilo', expect: { kind: 'missingDescription', quantity: 5, unit: 'kg' } },
     { text: 'nau gram heroin', expect: { kind: 'item', quantity: 9, unit: 'g', description: 'heroin' } },
     { text: 'teen ya chaar kilo ganja', expect: { kind: 'ambiguous', options: [3, 4] } },
-    { text: 'ek laptop aur do mobile', expect: { kind: 'compound' } },
+    { text: 'ek laptop aur do mobile', expect: { kind: 'multiItem' } },
     { text: '', expect: { kind: 'unparsed' } },
     { text: 'kal raat ko pakda gaya', expect: { kind: 'unparsed' } },
     { text: 'bees gram smack jabt', expect: { kind: 'item', quantity: 20, unit: 'g', description: 'smack' } },

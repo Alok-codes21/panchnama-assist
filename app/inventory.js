@@ -32,7 +32,7 @@
         id: inv.items.length + 1,
         quantity: r.quantity, unit: r.unit,
         description: r.description, category: r.category,
-        transcript: r.transcript, status: 'proposed',
+        transcript: r.transcript, corrections: r.corrections || [], person: r.person || null, incident: r.incident || null, status: 'proposed',
         history: [{ at: inv.log.length, what: 'created from speech', quantity: r.quantity, unit: r.unit, description: r.description }]
       };
       inv.items.push(item);
@@ -60,7 +60,7 @@
       const unit = parser.UNITS[parser.normalize(answerText).split(' ')[0]];
       if (unit) {
         inv.pending = null;
-        return addParseResult(inv, { kind: 'item', quantity: p.quantity, unit, description: p.description, category: p.category, transcript: p.transcript + ' | unit: ' + answerText });
+        return addParseResult(inv, { kind: 'item', quantity: p.quantity, unit, description: p.description, category: p.category, corrections: p.corrections, transcript: p.transcript + ' | unit: ' + answerText });
       }
       return say(inv, p.question);
     }

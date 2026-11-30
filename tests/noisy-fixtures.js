@@ -11,8 +11,8 @@ const parser = require('../app/parser.js');
 // 'asks' = any of missingUnit / missingDescription / ambiguous / unparsed (it asked, never guessed).
 const FIXTURES = [
   // ASR misspellings of common words: transcript kept verbatim, category may degrade to 'other'.
-  { text: 'teen kilo ganga baramad hui', accept: ['item:ganga', 'asks'], note: 'ASR ganja->ganga; keeps words said, no invention' },
-  { text: 'do kilo chars mila', accept: ['item:chars', 'asks'], note: 'ASR charas->chars' },
+  { text: 'teen kilo ganga baramad hui', accept: ['item:ganja', 'asks'], note: 'ASR ganja->ganga; autocorrected to ganja, flagged on card' },
+  { text: 'do kilo chars mila', accept: ['item:charas', 'asks'], note: 'ASR charas->chars' },
   { text: 'paanch kilo afeem jabt', accept: ['item:afeem', 'asks'], note: 'afim->afeem spelling variant' },
   // Code-switching English/Hinglish.
   { text: 'two kg rdx baramad hui', accept: ['item:rdx'], note: 'English number + Hinglish unit' },

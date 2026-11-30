@@ -104,7 +104,7 @@
         <span id="record-mode-label">Live mic</span>
       </div>
 
-      <p class="prompt-line" id="prompt-line">Say one item. <em>&ldquo;2 kilo RDX baramad hui&rdquo;</em></p>
+      <p class="prompt-line" id="prompt-line">Speak once.<br><strong>Review every line.</strong><em>Capture items. Review each line. Build your draft.</em></p>
 
       <div class="assistant-bubble" id="assistant-bubble" aria-live="polite" hidden>
         <span id="readback-text">Panchnama Assist ready. State the first item.</span>
@@ -129,14 +129,14 @@
       <button class="lang-toggle" id="lang-toggle" type="button" hidden></button>
 
       <div class="transcript-card">
-        <label for="command">What was heard &middot; edit it, or just type here</label>
+        <label for="command">YOUR CAPTURE &middot; EDIT BEFORE REVIEW</label>
         <textarea id="command" rows="3" autocomplete="off" spellcheck="false"
                   placeholder="Tap the mic and speak, or type here, or use your keyboard mic / Wispr Flow&hellip;"></textarea>
-        <p class="type-hint">Mic not working? Type or dictate straight into this box, then tap Check this item.</p>
+        <p class="type-hint">Mic not working? Type or dictate straight into this box, then tap Review captured entries.</p>
       </div>
       <span id="input-mode" hidden>typed</span>
 
-      <button class="btn-glow" id="send" disabled>Check this item</button>
+      <button class="btn-glow" id="send" disabled>Review captured entries <span aria-hidden="true">&#8594;</span></button>
 
       <p class="footer-note">Fictional data only &middot; Not an official record</p>
     </div>

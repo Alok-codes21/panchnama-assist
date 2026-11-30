@@ -11,7 +11,7 @@
     chhe: 6, chah: 6, saat: 7, aath: 8, nau: 9, das: 10,
     gyarah: 11, barah: 12, terah: 13, chaudah: 14, pandrah: 15,
     solah: 16, satrah: 17, atharah: 18, unnis: 19, bees: 20,
-    pachchees: 25, tees: 30, chalees: 40, pachaas: 50, sau: 100, dedh: 1.5, dhai: 2.5,
+    pachchees: 25, tees: 30, chalees: 40, pachaas: 50, sau: 100, dedh: 1.5, dhai: 2.5, sava: 1.25, paune: 0.75,
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
     eight: 8, nine: 9, ten: 10
   };
@@ -21,7 +21,9 @@
     gram: 'g', grams: 'g', gm: 'g', g: 'g',
     litre: 'litre', litres: 'litre', liter: 'litre', liters: 'litre', l: 'litre',
     piece: 'piece', pieces: 'piece', pcs: 'piece', pc: 'piece', nag: 'piece',
-    packet: 'packet', packets: 'packet', paket: 'packet',
+    packet: 'packet', packets: 'packet', paket: 'packet', pouch: 'pouch', pouches: 'pouch', pauch: 'pouch',
+    tola: 'tola', tole: 'tola', tablet: 'tablet', tablets: 'tablet', capsule: 'capsule', capsules: 'capsule',
+    strip: 'strip', strips: 'strip', vial: 'vial', vials: 'vial', bag: 'bag', bags: 'bag', bori: 'sack', sack: 'sack',
     bottle: 'bottle', bottles: 'bottle', botal: 'bottle',
     box: 'box', boxes: 'box', dibba: 'box',
     meter: 'metre', meters: 'metre', metre: 'metre'
@@ -30,19 +32,22 @@
   // Keyword -> suggested category. Reflects the words said, not the substance.
   const CATEGORY_KEYWORDS = [
     [/\b(rdx|bomb|barood|explosive|dynamite|grenade|ied)\b/i, 'explosive'],
-    [/\b(ganja|charas|heroin|smack|afim|opium|cocaine|mdma|nasha|drugs?)\b/i, 'narcotic'],
-    [/\b(pistol|bandook|revolver|gun|rifle|katta|chaaku|chaku|knife|katar|talwar|cartridge|goli|ammo)\b/i, 'weapon'],
+    [/\b(ganja|charas|heroin|smack|afim|afeem|opium|cocaine|mdma|nasha|drugs?|brown sugar|bhang|doda|posta|cannabis|hashish|hash|lsd|tramadol|codeine|ecstasy|crack)\b/i, 'narcotic'],
+    [/\b(pistol|bandook|revolver|gun|rifle|katta|tamancha|chaaku|chaku|knife|katar|talwar|farsa|bhala|chhura|dagger|sword|cartridge|kartus|goli|ammo|bullet|magazine)\b/i, 'weapon'],
     [/\b(cash|naqd|nagad|rupaye|rupees?|paisa|paise|note|notes?)\b/i, 'cash'],
+    [/\b(bike|motorcycle|scooter|scooty|car|truck|tempo|auto|tractor|vehicle|gaadi|gadi)\b/i, 'vehicle'],
+    [/\b(aadhaar|aadhar|pan|licence|license|passport|diary|register|document|documents|paper|papers|card|cards|rc)\b/i, 'document'],
+    [/\b(gold|sona|silver|chandi|chain|biscuit|ring|jewellery|jewelry|gehna|necklace|kangan|bracelet|earring|watch)\b/i, 'valuable'],
     [/\b(mobile|phone|laptop|sim|imei|charger)\b/i, 'electronic']
   ];
 
-  const FILLER = /\b(baramad|bramad|jabt|zebt|hui|hua|hue|mila|mile|kiya|gaya|hai|se|ka|ki|ke|aur|item|the)\b/gi;
+  const FILLER = /\b(paas|pass|kabze|kabje|baramad|bramad|jabt|zebt|hui|hua|hue|mila|mile|kiya|gaya|hai|se|ka|ki|ke|aur|item|the)\b/gi;
 
   // Devanagari -> canonical Latin words. Chrome's hi-IN recogniser often returns Devanagari;
   // this finite word list maps it onto the same documented grammar. Unlisted words pass through.
   const DEVANAGARI_WORDS = {
     // numbers
-    'डेढ़': 'dedh', 'डेढ': 'dedh', 'ढाई': 'dhai', 'हजार': 'hazaar', 'हज़ार': 'hazaar', 'में': 'mein',
+    'डेढ़': 'dedh', 'डेढ': 'dedh', 'ढाई': 'dhai', 'सवा': 'sava', 'साढ़े': 'sadhe', 'साढे': 'sadhe', 'साड़े': 'sadhe', 'पौन': 'paune', 'पौने': 'paune', 'हजार': 'hazaar', 'हज़ार': 'hazaar', 'में': 'mein',
     'एक': 'ek', 'दो': 'do', 'तीन': 'teen', 'चार': 'chaar', 'पांच': 'paanch', 'पाँच': 'paanch',
     'छह': 'chhe', 'छः': 'chhe', 'छे': 'chhe', 'सात': 'saat', 'आठ': 'aath', 'नौ': 'nau', 'दस': 'das',
     'ग्यारह': 'gyarah', 'बारह': 'barah', 'तेरह': 'terah', 'चौदह': 'chaudah', 'पंद्रह': 'pandrah',
@@ -58,6 +63,16 @@
     'कट्टा': 'katta', 'कट्टे': 'katta', 'चाकू': 'chaaku', 'तलवार': 'talwar', 'कारतूस': 'cartridge', 'गोली': 'goli',
     'मोबाइल': 'mobile', 'फोन': 'phone', 'लैपटॉप': 'laptop', 'सिम': 'sim', 'चार्जर': 'charger',
     'नकद': 'naqd', 'रुपये': 'rupaye', 'रुपए': 'rupaye', 'रुपया': 'rupaye', 'नोट': 'note', 'नोटों': 'note', 'पैसे': 'paise',
+    'गोल्ड': 'gold', 'सोना': 'gold', 'सोने': 'gold', 'चांदी': 'silver', 'चाँदी': 'silver', 'सिल्वर': 'silver',
+    'बिस्कुट': 'biscuit', 'बिस्किट': 'biscuit', 'बिस्कुट्स': 'biscuit', 'चेन': 'chain', 'चैन': 'chain', 'अंगूठी': 'ring', 'गहने': 'jewellery', 'गहना': 'jewellery',
+    'चोरी': 'chori', 'चुराई': 'churai', 'चुराया': 'churaya', 'लूट': 'loot', 'महिला': 'mahila', 'औरत': 'aurat', 'आदमी': 'aadmi', 'बाली': 'baali', 'कान': 'kaan', 'ने': 'ne', 'पर्स': 'purse',
+    'पास': 'paas', 'कब्जे': 'kabze', 'कब्ज़े': 'kabze', 'कि': 'ki', 'कीमत': 'keemat',
+    'ब्राउनशुगर': 'brown sugar', 'स्मैक': 'smack', 'अफ़ीम': 'afeem', 'भांग': 'bhang', 'भाँग': 'bhang', 'डोडा': 'doda', 'पोस्त': 'posta',
+    'एमडीएमए': 'mdma', 'गोलियां': 'tablet', 'गोलियाँ': 'tablet', 'टैबलेट': 'tablet', 'कैप्सूल': 'capsule', 'इंजेक्शन': 'injection',
+    'तमंचा': 'tamancha', 'तमंचे': 'tamancha', 'फरसा': 'farsa', 'भाला': 'bhala', 'छुरा': 'chhura', 'छुरी': 'chhura', 'कट्टा': 'katta',
+    'कारतूस': 'cartridge', 'कारतुस': 'cartridge', 'बाइक': 'bike', 'मोटरसाइकिल': 'bike', 'स्कूटर': 'scooter', 'कार': 'car', 'ट्रक': 'truck', 'गाड़ी': 'gaadi',
+    'आधार': 'aadhaar', 'पासपोर्ट': 'passport', 'लाइसेंस': 'licence', 'डायरी': 'diary', 'रजिस्टर': 'register', 'कागज': 'paper', 'कागज़': 'paper', 'दस्तावेज': 'document', 'दस्तावेज़': 'document',
+    'तोला': 'tola', 'पाउच': 'pouch', 'थैली': 'pouch', 'बोरी': 'bori', 'बैग': 'bag', 'पट्टी': 'strip', 'हार': 'necklace', 'कंगन': 'kangan', 'घड़ी': 'watch',
     // grammar words
     'और': 'aur', 'या': 'ya', 'बरामद': 'baramad', 'हुई': 'hui', 'हुआ': 'hua', 'हुए': 'hue', 'जब्त': 'jabt',
     'ज़ब्त': 'zebt', 'मिला': 'mila', 'मिले': 'mile', 'किया': 'kiya', 'गया': 'gaya', 'है': 'hai', 'से': 'se',
@@ -75,7 +90,7 @@
     let t = String(text || '').normalize('NFC');
     if (!/[\u0900-\u097F]/.test(t)) return t;
     t = t.replace(/[०-९]/g, function (d) { return String(DEV_DIGITS.indexOf(d)); });
-    t = t.replace(/आर\s*डी\s*एक्स/g, 'आरडीएक्स');
+    t = t.replace(/आर\s*डी\s*एक्स/g, 'आरडीएक्स').replace(/ब्राउन\s*शुगर/g, 'ब्राउनशुगर');
     return t.split(/\s+/).map(function (tok) {
       const bare = tok.replace(/[,;!?।.]+$/g, '');
       return Object.prototype.hasOwnProperty.call(DEV_MAP, bare) ? DEV_MAP[bare] : tok;
@@ -93,6 +108,7 @@
     // Do not collapse arbitrary adjacent numbers or infer a value from garbled speech.
     const tokens = t.split(' '), out = [];
     for (let i = 0; i < tokens.length; i++) {
+      if (/^(sadhe|saadhe)$/.test(tokens[i]) && toNumber(tokens[i + 1]) !== null && Number.isInteger(toNumber(tokens[i + 1])) && toNumber(tokens[i + 1]) < 100) { out.push(String(toNumber(tokens[i + 1]) + 0.5)); i++; continue; }
       const n = toNumber(tokens[i]);
       const scale = tokens[i + 1] === 'sau' ? 100 : /^(hazaar|hazar)$/.test(tokens[i + 1]) ? 1000 : null;
       if (n !== null && n > 0 && n < 100 && scale && (!/\./.test(tokens[i]) || /^\d+\.[05]$/.test(tokens[i]))) {
@@ -151,12 +167,93 @@
        'missingDescription' -> { quantity, unit, transcript, question }
        'ambiguous'   -> { options, transcript, question }
        'unparsed'    -> { transcript, question }                                  */
+
+  // Conservative autocorrect of near-miss ITEM words only (never numbers or units).
+  // Close single match, length >= 5, same first letter; ties are left alone.
+  const KNOWN_TERMS = ['ganja','charas','heroin','smack','afeem','opium','cocaine','bhang','cannabis','hashish','tramadol','codeine','pistol','bandook','revolver','rifle','tamancha','talwar','cartridge','kartus','bullet','dagger','sword','mobile','laptop','charger','bike','scooter','motorcycle','truck','tractor','vehicle','gaadi','aadhaar','passport','licence','diary','register','document','necklace','bracelet','earring','jewellery','silver','biscuit','explosive','dynamite','grenade','barood'];
+  function editDistance(a, b) {
+    const m = a.length, n = b.length; let prev = []; for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function autocorrectWord(w) {
+    if (!/^[a-z]{5,}$/.test(w) || KNOWN_TERMS.indexOf(w) !== -1) return null;
+    if (CATEGORY_KEYWORDS.some(function (k) { return k[0].test(w); })) return null;
+    const max = w.length >= 6 ? 2 : 1;
+    let best = null, bestD = 99, tie = false;
+    KNOWN_TERMS.forEach(function (t) {
+      if (t[0] !== w[0] || Math.abs(t.length - w.length) > max) return;
+      const d = editDistance(w, t);
+      if (d < bestD) { best = t; bestD = d; tie = false; } else if (d === bestD) tie = true;
+    });
+    return best && bestD <= max && !tie ? best : null;
+  }
+  function autocorrectDescription(desc) {
+    const corrections = [];
+    const out = desc.split(' ').map(function (w) {
+      const c = autocorrectWord(w);
+      if (c) { corrections.push({ from: w, to: c }); return c; }
+      return w;
+    }).join(' ');
+    return { description: out, corrections: corrections };
+  }
+
   function parseItemStatement(rawText, singleOnly) {
     const transcript = String(rawText || '').trim();
     if (!transcript) {
       return { kind: 'unparsed', transcript, question: 'Nothing was heard. Please repeat.' };
     }
     const text = normalize(transcript.replace(/,/g, function (c, i, t) { return /[0-9०-९]/.test(t[i - 1] || '') && /[0-9०-९]/.test(t[i + 1] || '') ? c : ' aur '; }).replace(/;|\n+/g, ' aur '));
+
+    // Theft statement: "<name> ne/ke <victim> ki <item> churai". Names unverified; quantity 1 only
+    // for a single counted object and flagged as assumed. Anything else falls through.
+    if (!singleOnly) {
+      const tm = /^(?:yaa+|ya )?\s*([a-z\u0900-\u097F]+(?: [a-z\u0900-\u097F]+)?) (?:ne|ke) (mahila|mahile|mahilaa|aurat|aadmi|ladki|ladka|vyakti|woman|man) (?:ki|ka|ke) (.+?) (?:churai|chori|churaya|churayi|loot|loota)$/.exec(text);
+      if (tm) {
+        const vocab = Object.keys(NUMBERS).concat(Object.keys(UNITS), KNOWN_TERMS);
+        const nm = tm[1].split(' ');
+        let phrase = tm[3].replace(/^ka+n ki (?:bari|bali|baali|baliyan)$/, 'earring').replace(/^(?:baali|bali|baliyan)$/, 'earring');
+        const lead = phrase.split(' ');
+        let qty = 1, assumed = true;
+        if (toNumber(lead[0]) !== null) { qty = toNumber(lead[0]); assumed = false; phrase = lead.slice(1).join(' '); }
+        const ac2 = autocorrectDescription(phrase.replace(FILLER, ' ').replace(/\s+/g, ' ').trim());
+        const countable = /\b(chain|ring|necklace|kangan|bracelet|earring|watch|mobile|phone|laptop|purse|wallet|bag|bike|scooter|motorcycle)\b/.test(ac2.description);
+        const nameOk = nm.every(function (t) { return t.length >= 2 && vocab.indexOf(t) === -1 && !CATEGORY_KEYWORDS.some(function (k) { return k[0].test(t); }); });
+        if (nameOk && countable && qty > 0) {
+          const cap = function (w) { return w.charAt(0).toUpperCase() + w.slice(1); };
+          const victim = tm[2].replace(/^mahil(e|aa)$/, 'mahila');
+          return {
+            kind: 'item', quantity: qty, unit: 'piece', description: ac2.description,
+            category: suggestCategory(ac2.description), transcript: transcript, corrections: ac2.corrections,
+            incident: { type: 'theft', accused: nm.map(cap).join(' '), victim: victim, assumedQuantity: assumed }
+          };
+        }
+      }
+    }
+
+    // "<name> ke pass se <items>": link items to a spoken name. Name only, never verified.
+    if (!singleOnly) {
+      const pm = /^([^\d]+?) ke (?:paas|pass|kabze|kabje) se (.+)$/.exec(text);
+      if (pm) {
+        const nameTokens = pm[1].split(' ');
+        const vocab = Object.keys(NUMBERS).concat(Object.keys(UNITS), KNOWN_TERMS);
+        const nameOk = nameTokens.length <= 3 && nameTokens.every(function (t) {
+          return /^[a-z\u0900-\u097F]{2,}$/.test(t) && vocab.indexOf(t) === -1 && !CATEGORY_KEYWORDS.some(function (k) { return k[0].test(t); }) && !FILLER.test(t) && !(FILLER.lastIndex = 0);
+        });
+        if (nameOk) {
+          const name = nameTokens.map(function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }).join(' ');
+          const inner = parseItemStatement(pm[2]);
+          const tag = function (x) { return x.kind === 'item' ? Object.assign({}, x, { person: { name: name, verified: false } }) : x; };
+          if (inner.kind === 'item') return Object.assign(tag(inner), { transcript: transcript });
+          if (inner.kind === 'multiItem') return { kind: 'multiItem', items: inner.items.map(tag), transcript: transcript };
+          return Object.assign({}, inner, { transcript: transcript });
+        }
+      }
+    }
 
     const cash = parseCash(text);
     if (cash) return { kind: 'cashNotes', denom: cash.denom, count: cash.count, transcript };
@@ -189,8 +286,9 @@
       });
       if (parts.length > 1) {
         const parsed = parts.map(function (p) { return parseItemStatement(p, true); });
+        const bad = parts.filter(function (p, i) { return !(parsed[i].kind === 'item' || parsed[i].kind === 'cashNotes'); });
         if (parsed.every(function (r) { return r.kind === 'item' || r.kind === 'cashNotes'; })) return { kind: 'multiItem', items: parsed, transcript };
-        return { kind: 'compound', transcript, question: 'Some entries are unclear. Nothing added. Use a quantity and unit for each item, and say cash as "200 ke 3 note". Separate entries with aur or and, then Check again.' };
+        return { kind: 'compound', transcript, question: 'Could not read: "' + bad.join('" and "') + '". Nothing added. Use a quantity and unit for each item, and say cash as "200 ke 3 note". Separate entries with aur or and, then Check again.' };
       }
     }
 
@@ -217,11 +315,17 @@
       }
       descTokens.push(tok);
     }
-    const description = descTokens.join(' ').replace(FILLER, ' ').replace(/\s+/g, ' ').trim();
+    const rawDescription = descTokens.join(' ').replace(FILLER, ' ').replace(/\s+/g, ' ').trim();
+    const ac = autocorrectDescription(rawDescription);
+    const description = ac.description, corrections = ac.corrections;
 
+    if (quantity !== null && unit === null && description && (['weapon','electronic','vehicle','document'].indexOf(suggestCategory(description)) !== -1 || /\b(chain|ring|necklace|kangan|bracelet|earring|watch)\b/.test(description))) {
+      // Countable objects (pistol, phone, laptop): a count is a piece count.
+      return { kind: 'item', quantity, unit: 'piece', description, category: suggestCategory(description), transcript, corrections };
+    }
     if (quantity !== null && unit === null) {
       return {
-        kind: 'missingUnit', quantity, description, category: suggestCategory(description),
+        kind: 'missingUnit', quantity, description, corrections, category: suggestCategory(description),
         transcript, question: 'Which unit for ' + quantity + '? (kg, gram, litre, piece...)'
       };
     }
@@ -234,7 +338,7 @@
     if (quantity !== null && unit !== null && description) {
       return {
         kind: 'item', quantity, unit, description,
-        category: suggestCategory(description), transcript
+        category: suggestCategory(description), transcript, corrections
       };
     }
     return {

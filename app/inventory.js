@@ -51,7 +51,7 @@
       const n = parser.toNumber(parser.normalize(answerText).split(' ')[0]);
       if (n !== null && p.options.indexOf(n) !== -1) {
         inv.pending = null;
-        const text = p.transcript.replace(/(\S+)\s+(?:ya|or)\s+(\S+)/i, String(n));
+        const text = parser.normalize(p.transcript).replace(/(\S+)\s+(?:ya|or)\s+(\S+)/i, String(n));
         return addParseResult(inv, parser.parseItemStatement(text));
       }
       return say(inv, 'Please choose only: ' + p.options.join(' or ') + '.');

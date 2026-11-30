@@ -151,12 +151,12 @@
        'missingDescription' -> { quantity, unit, transcript, question }
        'ambiguous'   -> { options, transcript, question }
        'unparsed'    -> { transcript, question }                                  */
-  function parseItemStatement(rawText) {
+  function parseItemStatement(rawText, singleOnly) {
     const transcript = String(rawText || '').trim();
     if (!transcript) {
       return { kind: 'unparsed', transcript, question: 'Nothing was heard. Please repeat.' };
     }
-    const text = normalize(transcript);
+    const text = normalize(transcript.replace(/,/g, function (c, i, t) { return /[0-9०-९]/.test(t[i - 1] || '') && /[0-9०-९]/.test(t[i + 1] || '') ? c : ' aur '; }).replace(/;|\n+/g, ' aur '));
 
     const cash = parseCash(text);
     if (cash) return { kind: 'cashNotes', denom: cash.denom, count: cash.count, transcript };
@@ -169,20 +169,32 @@
       };
     }
 
-    // Multi-item statement: "2 kilo RDX aur teen kilo ganja".
-    // Split on ' aur ' and accept only when EVERY part parses cleanly;
-    // otherwise ask for one item at a time (never merge or guess).
-    const parts = text.split(/\s+aur\s+/);
-    if (parts.length > 1) {
-      const parsed = parts.map(function (p) { return parseItemStatement(p); });
-      const ok = parsed.every(function (r) { return r.kind === 'item' || r.kind === 'cashNotes'; });
-      if (ok) return { kind: 'multiItem', items: parsed, transcript };
-      return {
-        kind: 'compound', transcript,
-        question: 'Could not split that into separate items. Please state one item at a time.'
-      };
+    // Split only at explicit conjunctions or a new quantity+unit/cash prefix.
+    // Every segment must parse fully. A failed segment adds nothing.
+    if (!singleOnly) {
+      const explicit = text.split(/\s+(?:aur|and)\s+/);
+      const parts = [];
+      explicit.forEach(function (part) {
+        const words = part.split(' '); let start = 0;
+        for (let i = 1; i < words.length; i++) {
+          if (toNumber(words[i]) === null) continue;
+          const next = words[i + 1];
+          const startsEntry = Object.prototype.hasOwnProperty.call(UNITS, next) || /^(ke|rupaye|rupay|rupees?|rs)$/.test(next || '');
+          if (!startsEntry) continue;
+          const before = words.slice(start, i).join(' ');
+          const r = parseItemStatement(before, true);
+          if (r.kind === 'cashNotes' || (r.kind === 'item' && r.category !== 'other' && toNumber(before.split(' ')[0]) !== null)) { parts.push(before); start = i; }
+        }
+        parts.push(words.slice(start).join(' '));
+      });
+      if (parts.length > 1) {
+        const parsed = parts.map(function (p) { return parseItemStatement(p, true); });
+        if (parsed.every(function (r) { return r.kind === 'item' || r.kind === 'cashNotes'; })) return { kind: 'multiItem', items: parsed, transcript };
+        return { kind: 'compound', transcript, question: 'Some entries are unclear. Nothing added. Use a quantity and unit for each item, and say cash as "200 ke 3 note". Separate entries with aur or and, then Check again.' };
+      }
     }
 
+    if (/^(?:aur|and)\b|\b(?:aur|and)$/.test(text)) return { kind: 'compound', transcript, question: 'An entry is missing after a separator. Nothing added; remove the extra aur/and or complete the entry.' };
     const tokens = text.split(' ');
     let quantity = null, unit = null;
     const descTokens = [];

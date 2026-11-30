@@ -530,3 +530,34 @@ body:not(.on-dark) .tab { color: var(--muted); }
 
 #tab-record:has(.mic-error-card:not([hidden])) .mic-stage { margin-top: 8px; width: 108px; height: 108px; }
 #tab-record:has(.mic-error-card:not([hidden])) .wave-canvas { height: 28px; }
+
+#panchnama-document { padding: 22px 18px; color: #17191b; background: white; font-size: 13px; line-height: 1.55; }
+#panchnama-document h2 { font-size: 24px; margin: 14px 0 5px; line-height: 1.2; }
+#panchnama-document h3 { font-size: 16px; margin: 24px 0 8px; }
+.doc-warning { font: 700 10px/1.5 monospace; letter-spacing: .06em; color: #9c3116; border-bottom: 2px solid #9c3116; padding-bottom: 8px; }
+.doc-sub, .doc-footer { color: #60666c; font-size: 11px; }
+.doc-fields { margin: 20px 0; }
+.doc-fields div { padding: 8px 0; border-bottom: 1px solid #d6d9db; }
+.doc-fields dt { font-weight: 600; }
+.doc-fields dd { margin: 3px 0 0; font-family: monospace; color: #6b5150; }
+#panchnama-document table { width: 100%; border-collapse: collapse; font-size: 11px; overflow-wrap: anywhere; }
+#panchnama-document th, #panchnama-document td { text-align: left; border: 1px solid #bbc0c5; padding: 7px 5px; vertical-align: top; }
+#panchnama-document th { background: #f0f1f2; }
+.doc-open { border-left: 3px solid #a94325; padding-left: 9px; font-size: 12px; }
+.doc-signatures { display: flex; gap: 15px; margin: 36px 0 25px; }
+.doc-signatures div { flex: 1; border-top: 1px solid #5d646a; padding-top: 5px; font-size: 11px; }
+.doc-signatures span { color: #777; font-family: monospace; }
+@page { size: A4; margin: 15mm; }
+@media print {
+  body { background: white !important; color: black !important; }
+  .topbar, .tabbar, .page-head, #tab-draft .card, .draft-actions, .judges-drawer, .footer-note, .screen:not(#tab-draft), #login, #onboarding, #profile-sheet, .toast { display: none !important; }
+  #main, #tab-draft, #tab-draft .page-pad { display: block !important; padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: none !important; }
+  .draft-paper { border: 0 !important; margin: 0 !important; box-shadow: none !important; }
+  .draft-head { display: none !important; }
+  #panchnama-document { padding: 0; font-size: 11pt; }
+  #panchnama-document h2 { font-size: 20pt; }
+  #panchnama-document h3 { break-after: avoid; }
+  #panchnama-document tr, .doc-fields div, .doc-signatures { break-inside: avoid; }
+  .doc-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+}
+@media print { .draft-paper::before, .draft-paper::after { display: none !important; } }

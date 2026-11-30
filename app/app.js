@@ -720,6 +720,22 @@
   /* ---------- draft tab ---------- */
   function refreshDraft() {
     $('draft-output').textContent = I.exportDraft(inv);
+    const confirmedRows = inv.items.filter(function (item) { return item.status === 'confirmed'; });
+    const unresolved = inv.items.length - confirmedRows.length;
+    const rows = confirmedRows.map(function (item, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(item.description) + '</td><td>' + item.quantity + ' ' + escapeHtml(item.unit) + '</td><td>Human-confirmed</td></tr>';
+    }).join('');
+    const cashRows = inv.cashDenoms.map(function (d) { return '<tr><td>Rs ' + d.denom + '</td><td>' + d.count + '</td><td>Rs ' + (d.denom * d.count) + '</td></tr>'; }).join('');
+    $('panchnama-document').innerHTML = '<div class="doc-warning">FICTIONAL TRAINING DRAFT · NOT AN OFFICIAL RECORD</div>' +
+      '<h2>Panchnama-style seizure inventory</h2><p class="doc-sub">Review template only. Not a chargesheet or a legally validated form.</p>' +
+      '<dl class="doc-fields"><div><dt>Police station / district</dt><dd>[UNRESOLVED]</dd></div><div><dt>Case / reference number</dt><dd>[UNRESOLVED]</dd></div><div><dt>Date and time</dt><dd>[UNRESOLVED]</dd></div><div><dt>Place of recovery</dt><dd>[UNRESOLVED]</dd></div><div><dt>Recording officer / designation</dt><dd>[UNRESOLVED]</dd></div><div><dt>Persons present / witnesses</dt><dd>[UNRESOLVED]</dd></div></dl>' +
+      '<h3>1. Confirmed inventory</h3><p>Only entries explicitly confirmed in this prototype are listed below. A confirmation does not prove identity, legality or authenticity.</p>' +
+      '<table><thead><tr><th>No.</th><th>Description as recorded</th><th>Quantity</th><th>Review state</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4">[NO HUMAN-CONFIRMED ITEMS]</td></tr>') + '</tbody></table>' +
+      '<p class="doc-open">Unconfirmed item entries excluded: ' + unresolved + '. Circumstances of recovery, ownership, packing, seal and custody details: [UNRESOLVED].</p>' +
+      '<h3>2. Cash observations</h3>' + (cashRows ? '<p>System-calculated from entered denominations. Separate human verification: [UNRESOLVED].</p><table><thead><tr><th>Denomination</th><th>Note count</th><th>Subtotal</th></tr></thead><tbody>' + cashRows + '</tbody></table><p>Calculated total: Rs ' + I.cashTotal(inv) + '</p>' : '<p>[NO CASH ENTRY RECORDED]</p>') +
+      '<h3>3. Review and signatures</h3><p>No attestation is implied. Complete missing facts and obtain appropriate human review before any use.</p>' +
+      '<div class="doc-signatures"><div>Recording officer<br><span>[UNSIGNED]</span></div><div>Witness 1<br><span>[UNSIGNED]</span></div><div>Witness 2<br><span>[UNSIGNED]</span></div></div><p class="doc-footer">Fictional training use only. No law sections, accusations, identities, dates or locations have been inferred.</p>';
+
     const confirmed = inv.items.filter(function (i) { return i.status === 'confirmed'; }).length;
     const ex = $('download-json');
     const note = $('export-note');

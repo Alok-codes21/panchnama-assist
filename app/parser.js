@@ -11,7 +11,7 @@
     chhe: 6, chah: 6, saat: 7, aath: 8, nau: 9, das: 10,
     gyarah: 11, barah: 12, terah: 13, chaudah: 14, pandrah: 15,
     solah: 16, satrah: 17, atharah: 18, unnis: 19, bees: 20,
-    pachchees: 25, tees: 30, chalees: 40, pachaas: 50, sau: 100,
+    pachchees: 25, tees: 30, chalees: 40, pachaas: 50, sau: 100, dedh: 1.5, dhai: 2.5,
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
     eight: 8, nine: 9, ten: 10
   };
@@ -42,6 +42,7 @@
   // this finite word list maps it onto the same documented grammar. Unlisted words pass through.
   const DEVANAGARI_WORDS = {
     // numbers
+    'डेढ़': 'dedh', 'डेढ': 'dedh', 'ढाई': 'dhai', 'हजार': 'hazaar', 'हज़ार': 'hazaar', 'में': 'mein',
     'एक': 'ek', 'दो': 'do', 'तीन': 'teen', 'चार': 'chaar', 'पांच': 'paanch', 'पाँच': 'paanch',
     'छह': 'chhe', 'छः': 'chhe', 'छे': 'chhe', 'सात': 'saat', 'आठ': 'aath', 'नौ': 'nau', 'दस': 'das',
     'ग्यारह': 'gyarah', 'बारह': 'barah', 'तेरह': 'terah', 'चौदह': 'chaudah', 'पंद्रह': 'pandrah',
@@ -82,12 +83,48 @@
   }
 
   function normalize(text) {
-    return mapDevanagari(text).toLowerCase().replace(/[,;!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+    // Separate currency marks, then map Hindi words. Keep decimals and digit groups intact.
+    let t = mapDevanagari(String(text || '').replace(/₹/g, ' rupaye '))
+      .toLowerCase().replace(/\d[\d,]*,\d[\d,]*/g, function (n) {
+        return /^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})$/.test(n) ? n.replace(/,/g, '') : n;
+      }).replace(/[,;!?।]/g, ' ')
+      .replace(/\.(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
+    // A finite, explicit multiplier grammar: do sau, paanch sau, dedh sau.
+    // Do not collapse arbitrary adjacent numbers or infer a value from garbled speech.
+    const tokens = t.split(' '), out = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const n = toNumber(tokens[i]);
+      const scale = tokens[i + 1] === 'sau' ? 100 : /^(hazaar|hazar)$/.test(tokens[i + 1]) ? 1000 : null;
+      if (n !== null && n > 0 && n < 100 && scale && (!/\./.test(tokens[i]) || /^\d+\.[05]$/.test(tokens[i]))) {
+        out.push(String(n * scale)); i++;
+      } else out.push(tokens[i]);
+    }
+    return out.join(' ');
   }
 
   function toNumber(token) {
-    if (/^\d+$/.test(token)) return parseInt(token, 10);
+    if (/^\d+(?:\.\d+)?$/.test(token)) {
+      const n = Number(token);
+      return Number.isFinite(n) && n <= Number.MAX_SAFE_INTEGER ? n : null;
+    }
     return Object.prototype.hasOwnProperty.call(NUMBERS, token) ? NUMBERS[token] : null;
+  }
+
+  function parseCash(text) {
+    if (/\d+\.\d+/.test(text)) return null; // note count and denomination must be integer tokens
+    const currency = '(?:rupaye|rupay|rupees?|rs\\.?)';
+    // denomination first, count second. Either "ke" or currency must separate them.
+    let m = text.match(new RegExp('^(?:' + currency + '\\s+)?(\\S+)\\s+(?:' + currency + '\\s+(?:ke\\s+)?|ke\\s+)(\\S+)\\s+notes?(?:\\s+(?:baramad|hui|hua|hue|hai|mile|mila))*$'));
+    let denom, count;
+    if (m) { denom = toNumber(m[1]); count = toNumber(m[2]); }
+    else {
+      // explicit multiplication means count x denomination, never extract a substring.
+      m = text.match(/^(\S+)\s*(?:x|×|guna|gune)\s*(\S+)(?:\s+notes?)?$/);
+      if (!m) return null;
+      count = toNumber(m[1]); denom = toNumber(m[2]);
+    }
+    if (!Number.isSafeInteger(count) || count <= 0 || !Number.isSafeInteger(denom) || denom <= 0 || !Number.isSafeInteger(count * denom)) return null;
+    return { denom, count };
   }
 
   // Detect ambiguity like "teen ya chaar" / "3 or 4": two quantities joined by ya/or.
@@ -121,14 +158,8 @@
     }
     const text = normalize(transcript);
 
-    // Cash by denomination: "<denom> rupaye ke <count> note".
-    const cm = text.match(/^(\S+)\s+rupaye\s+ke\s+(\S+)\s+notes?$/);
-    if (cm) {
-      const denom = toNumber(cm[1]); const count = toNumber(cm[2]);
-      if (denom !== null && count !== null) {
-        return { kind: 'cashNotes', denom, count, transcript };
-      }
-    }
+    const cash = parseCash(text);
+    if (cash) return { kind: 'cashNotes', denom: cash.denom, count: cash.count, transcript };
 
     const amb = detectAmbiguousQuantity(text);
     if (amb) {
@@ -162,7 +193,7 @@
         // The grammar handles one item at a time: ask, never merge.
         return {
           kind: 'compound', transcript,
-          question: 'Two numbers in one statement. Please state one item at a time.'
+          question: 'Two numbers found, but their roles are unclear. For cash, say "200 ke 3 note" (3 notes of Rs 200). For separate items, say "2 kilo RDX aur 3 kilo ganja". Nothing added; edit the text and Check again.'
         };
       }
       if (quantity === null) {
@@ -224,21 +255,8 @@
         return { action: 'correctQuantity', index: idx, quantity: qty, transcript };
       }
     }
-    // Cash denomination entry: "<count> x <denom>" or "<denom> ke <count> note"
-    m = text.match(/(\S+)\s+(?:x|gu?na)\s+(\S+)/);
-    if (m) {
-      const a = toNumber(m[1]); const b = toNumber(m[2]);
-      if (a !== null && b !== null) {
-        return { action: 'denomination', count: a, denom: b, transcript };
-      }
-    }
-    m = text.match(/(\S+)\s+rupaye\s+ke\s+(\S+)\s+notes?/);
-    if (m) {
-      const denom = toNumber(m[1]); const count = toNumber(m[2]);
-      if (denom !== null && count !== null) {
-        return { action: 'denomination', count, denom, transcript };
-      }
-    }
+    const cash = parseCash(text);
+    if (cash) return { action: 'denomination', denom: cash.denom, count: cash.count, transcript };
     return { action: 'unknown', transcript };
   }
 

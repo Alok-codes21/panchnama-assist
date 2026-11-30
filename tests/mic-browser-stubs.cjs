@@ -1,55 +1,19 @@
-// Optional browser regression suite: install puppeteer-core, then run from a writable directory.
-const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
-const { spawn } = require('child_process');
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const STUB = scenario => `
-  window.__scen = ${JSON.stringify(scenario)};
-  class FakeSR { constructor(){ window.__last = this; this.lang=''; }
-    start(){ const s = window.__scen, self = this; window.__langs = (window.__langs||[]).concat(this.lang);
-      const fire = (n, ev) => this['on'+n] && this['on'+n](ev||{});
-      if (s === 'silent') return;
-      if (s === 'startonly') { setTimeout(()=>fire('start'),50); return; }
-      setTimeout(()=>fire('start'),50); setTimeout(()=>fire('audiostart'),100);
-      if (s === 'ok') {
-        setTimeout(()=>fire('speechstart'),300);
-        const mk = (t, fin) => ({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: fin })] });
-        setTimeout(()=>fire('result', mk('2 किलो आरडीएक्स', false)), 600);
-        setTimeout(()=>fire('result', mk('2 किलो आरडीएक्स और तीन किलो गांजा', false)), 1000);
-        setTimeout(()=>{ fire('result', mk('2 किलो आरडीएक्स और तीन किलो गांजा', true)); fire('speechend'); fire('end'); }, 1800);
-      } else if (s === 'cumulative') {
-        const seg = (t, fin) => Object.assign([{transcript:t}], {isFinal:fin});
-        setTimeout(()=>fire('result',{resultIndex:0,results:[seg('2 किलो आरडीएक्स',true),seg('और तीन',false)]}),300);
-        setTimeout(()=>{fire('result',{resultIndex:1,results:[seg('2 किलो आरडीएक्स',true),seg('और तीन किलो गांजा',true)]});fire('end');},600);
-      } else if (s === 'empty') {setTimeout(()=>{fire('result',{resultIndex:0,results:[Object.assign([{transcript:''}],{isFinal:true})]});fire('end');},300);}
-      else if (s === 'stale') {setTimeout(()=>{fire('end');setTimeout(()=>fire('result',{resultIndex:0,results:[Object.assign([{transcript:'STALE'}],{isFinal:true})]}),200);},200);}
-      else if (s === 'nospeech') { setTimeout(()=>{ fire('error',{error:'no-speech'}); fire('end'); }, 600); }
-      else if (s === 'denied') { setTimeout(()=>{ fire('error',{error:'not-allowed'}); fire('end'); }, 300); }
-      else if (s === 'lang') { setTimeout(()=>{ fire('error',{error:'language-not-supported'}); fire('end'); }, 300); }
-      else if (s === 'endonly') { setTimeout(()=>{ fire('end'); }, 600); }
-    }
-    stop(){ setTimeout(()=>this.onend && this.onend(),10); } abort(){ setTimeout(()=>this.onend && this.onend(),10); } }
-  window.webkitSpeechRecognition = FakeSR; window.SpeechRecognition = FakeSR;
-  localStorage.setItem('pa.profiles', JSON.stringify({ 'SI-T': { salt: 'x', hash: 'x' } }));
-  localStorage.setItem('pa.onboarded', '1'); localStorage.setItem('pa.lastProfile', 'SI-T'); sessionStorage.setItem('pa.unlocked', 'SI-T');`;
-(async () => {
-  const srv = spawn('python3', ['-m', 'http.server', '8397'], { cwd: require('path').join(__dirname, '../app'), stdio: 'ignore' });
-  await sleep(1000);
-  const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
-  const out = {};
-  for (const scen of ['ok', 'nospeech', 'denied', 'lang', 'endonly', 'silent', 'cumulative', 'empty', 'stale', 'startonly']) {
-    const p = await b.newPage();
-    await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.evaluateOnNewDocument(STUB(scen));
-    await p.goto('http://127.0.0.1:8397/?skipintro=1#/record', { waitUntil: 'networkidle0' });
-    await sleep(2800);
-    await p.tap('#mic');
-    const snap = () => p.evaluate(() => ({ status: document.getElementById('mic-status').innerText, text: document.getElementById('command').value, err: document.getElementById('mic-error').hidden ? '' : document.getElementById('mic-error-text').textContent, lang: document.getElementById('lang-toggle').textContent, listening: document.getElementById('mic').className.includes('listening') }));
-    const r = { };
-    if (scen === 'ok') { await sleep(900); r.mid = await snap(); await p.screenshot({ path: 'M1_interim.png' }); await sleep(1500); r.end = await snap(); await p.screenshot({ path: 'M2_result.png' }); r.sendEnabled = await p.$eval('#send', e => !e.disabled); }
-    else if ((scen === 'silent' || scen === 'startonly')) { await sleep(5600); r.end = await snap(); await p.screenshot({ path: 'M3_silent.png' }); }
-    else { await sleep(1200); r.end = await snap(); if (scen === 'denied') await p.screenshot({ path: 'M4_denied.png' }); }
-    if (['empty','stale'].includes(scen) && r.end.text) throw Error('empty/stale changed input'); if(['startonly','silent'].includes(scen) && r.end.listening) throw Error('timeout failed'); r.langs = await p.evaluate(() => window.__langs); r.errs = errs; if (errs.length) throw Error('Page errors: '+errs); if(scen === 'cumulative' && r.end.text !== '2 किलो आरडीएक्स और तीन किलो गांजा') throw Error('cumulative mismatch '+r.end.text); out[scen] = r; await p.close();
-  }
-  console.log(JSON.stringify(out, null, 1)); await b.close(); srv.kill(); process.exit(0);
-})().catch(e => { console.error('CRASH', e.message); process.exit(1); });
+const puppeteer=require(process.env.PUPPETEER_PATH || 'puppeteer-core');const{spawn}=require('child_process');const assert=require('assert');const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const srv=spawn('python3',['-m','http.server','8396'],{cwd:require('path').join(__dirname,'../app'),stdio:'ignore'});await sleep(600);const b=await puppeteer.launch({executablePath:process.env.CHROME_PATH || '/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});let pass=0;
+for(const scen of ['pause','restart','stop','denied','silent','cumulative','empty','stale','limit']){
+ const p=await b.newPage();await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument(()=>{localStorage.setItem('pa.profiles',JSON.stringify({'SI-T':{salt:'x',hash:'x'}}));localStorage.setItem('pa.onboarded','1');sessionStorage.setItem('pa.unlocked','SI-T');window.__instances=[];window.SpeechRecognition=class{constructor(){window.__instances.push(this);}start(){}stop(){setTimeout(()=>this.onend(),20);}abort(){setTimeout(()=>this.onend(),20);}};window.__fire=(name,data)=>{let r=window.__instances.at(-1);if(r['on'+name])r['on'+name](data||{});};window.__result=(texts)=>window.__fire('result',{resultIndex:0,results:texts.map(([transcript,isFinal])=>Object.assign([{transcript}],{isFinal}))});});
+ await p.goto('http://127.0.0.1:8396/?skipintro=1#/record',{waitUntil:'networkidle0'});await sleep(2500);await p.tap('#mic');
+ const fire=(name)=>p.evaluate(n=>window.__fire(n),name);const result=(texts)=>p.evaluate(t=>window.__result(t),texts);const txt=()=>p.$eval('#command',e=>e.value);const live=()=>p.$eval('#mic',e=>e.classList.contains('listening'));
+ if(scen==='denied'){await p.evaluate(()=>window.__fire('error',{error:'not-allowed'}));await fire('end');assert(!await live());}
+ else if(scen==='silent'){await fire('start');await sleep(5300);assert(!await live());}
+ else{await fire('start');await fire('audiostart');assert(await p.evaluate(()=>window.__instances[0].continuous));
+ if(scen==='empty'){await result([['',true]]);await p.tap('#mic');await sleep(100);assert.equal(await txt(),'');assert(!await live());}
+ else if(scen==='pause'){await result([['दो सौ',true]]);await fire('speechend');await sleep(1800);assert(await live());await fire('speechstart');await result([['दो सौ',true],['के तीन नोट',false]]);await p.screenshot({path:'V1_listening.png'});await result([['दो सौ',true],['के तीन नोट',true]]);await fire('speechend');await sleep(3200);assert(!await live());assert.equal(await txt(),'दो सौ के तीन नोट');await p.screenshot({path:'V2_stopped.png'});}
+ else if(scen==='restart'){await result([['दो सौ',true]]);await fire('end');await sleep(350);assert.equal(await p.evaluate(()=>window.__instances.length),2);await fire('start');await fire('audiostart');await result([['के तीन नोट',true]]);await p.tap('#mic');await sleep(100);assert.equal(await txt(),'दो सौ के तीन नोट');assert.equal(await p.evaluate(()=>window.__instances.length),2);}
+ else if(scen==='cumulative'){await result([['दो सौ',true],['के',false]]);await result([['दो सौ',true],['के तीन नोट',true]]);assert.equal(await txt(),'दो सौ के तीन नोट');await p.tap('#mic');await sleep(100);}
+ else if(scen==='stale'){await result([['दो सौ',true]]);await fire('end');await sleep(350);await p.evaluate(()=>window.__instances[0].onresult({resultIndex:0,results:[Object.assign([{transcript:'STALE'}],{isFinal:true})]}));assert(!String(await txt()).includes('STALE'));await p.tap('#mic');await sleep(100);}
+ else if(scen==='limit'){for(let i=0;i<6;i++){await fire('end');await sleep(300);if(i<5){await fire('start');await fire('audiostart');}}assert(!await live());assert.equal(await p.evaluate(()=>window.__instances.length),6);}
+ else{await result([['दो सौ',true]]);await p.tap('#mic');await sleep(600);assert(!await live());assert.equal(await p.evaluate(()=>window.__instances.length),1);}}
+ assert.equal(errs.length,0);console.log('PASS',scen);pass++;await p.close();}
+ await b.close();srv.kill();console.log('continuous cases',pass);})().catch(e=>{console.error(e);process.exit(1)});

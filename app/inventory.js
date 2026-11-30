@@ -73,7 +73,7 @@
       return say(inv, p.question);
     }
     inv.pending = null;
-    return say(inv, 'Clarification resolved.');
+    return addParseResult(inv, parser.parseItemStatement(answerText));
   }
 
   function describe(item) {

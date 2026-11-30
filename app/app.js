@@ -392,11 +392,12 @@
     let stage = 'Tap to speak';
     let gotAny = false, gotError = false, startedAt = 0, watchdog = null, userStopped = false;
     let starting = false, stopTimer = null, sessionTimer = null, audioStarted = false, heardSpeech = false;
+    let wantCapture = false, silenceTimer = null, restartTimer = null, restarts = 0;
     $('lang-toggle').hidden = false;
     function langLabel() { return 'Voice language: ' + LANGS[langIdx][1] + ' \u00B7 tap to switch'; }
     $('lang-toggle').textContent = langLabel();
     $('lang-toggle').addEventListener('click', function () {
-      if (listening) return;
+      if (listening || starting) return;
       langIdx = (langIdx + 1) % LANGS.length;
       $('lang-toggle').textContent = langLabel();
       setStage('Language set to ' + LANGS[langIdx][1] + '. Tap the mic and speak.');
@@ -417,13 +418,14 @@
       const r = new SR();
       r.lang = LANGS[langIdx][0];
       r.interimResults = true;
-      r.continuous = false;
+      r.continuous = true;
+      const prefix = baseText;
       r.maxAlternatives = 1;
-      r.onstart = function () { setStage('Listening\u2026 speak now'); };
-      r.onaudiostart = function () { audioStarted = true; clearWatchdog(); startWave(); setStage('Listening\u2026 speak now'); };
-      r.onspeechstart = function () { heardSpeech = true; setStage('Hearing you\u2026'); };
-      r.onspeechend = function () { setStage('Processing\u2026'); };
-      r.onnomatch = function () { gotError = true; showMicError('Heard something but could not make out words. Try again, speak a little slower, or type below.', true); };
+      r.onstart = function () { setStage('Listening... tap again to stop'); };
+      r.onaudiostart = function () { audioStarted = true; clearWatchdog(); startWave(); armSilence(); setStage('Listening... tap again to stop'); };
+      r.onspeechstart = function () { heardSpeech = true; clearTimeout(silenceTimer); setStage('Hearing you... tap again to stop'); };
+      r.onspeechend = function () { armSilence(); setStage('Pause... tap again to stop'); };
+      r.onnomatch = function () { setStage('Not clear yet... keep speaking or tap to stop'); };
       r.onresult = function (e) {
         const segments = [];
         let hasFinal = false;
@@ -434,15 +436,17 @@
         const transcript = segments.filter(Boolean).join(' ');
         if (!transcript) return;
         gotAny = true;
-        $('command').value = (baseText + transcript).trim();
-        setStage(hasFinal ? 'Got it. Check the text, then tap Check this item' : 'Hearing you\u2026');
+        $('command').value = (prefix + transcript).trim();
+        clearTimeout(silenceTimer);
+        if (e.results[e.results.length - 1].isFinal) armSilence();
+        setStage('Hearing you... tap again to stop');
         if (hasFinal) $('input-mode').textContent = 'live microphone (browser speech-to-text)';
         updateSendState();
       };
       r.onerror = function (e) {
-        gotError = true;
+        if (userStopped) return;
+        gotError = true; wantCapture = false;
         clearWatchdog();
-        if (e.error === 'aborted' && userStopped) return;
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           showMicError('Mic blocked. Allow Microphone in site settings, then reload. If opened inside another app, try Chrome. You can type below.', true);
         } else if (e.error === 'no-speech') {
@@ -457,20 +461,21 @@
         } else {
           showMicError('Voice capture failed (' + e.error + '). Tap the mic to retry, or type below.', true);
         }
+        finishCapture();
+        try { r.abort(); } catch (err) {}
       };
       r.onend = function () {
-        clearWatchdog();
-        clearTimeout(stopTimer); clearTimeout(sessionTimer);
-        rec = null; starting = false;
-        const wasListening = listening;
-        listening = false;
-        stopWave();
-        setMicState('idle', stage);
-        if (wasListening && !gotAny && !gotError && !userStopped) {
-          showMicError(heardSpeech ? 'Speech heard but no text returned. Try English (India), or type below.' : 'Heard nothing. Tap the mic and try again, or type below.', true);
-          stage = 'Tap to speak';
+        clearWatchdog(); clearTimeout(stopTimer);
+        rec = null;
+        if (wantCapture && !gotError && !document.hidden && Date.now() - startedAt < 60000 && restarts < 5) {
+          baseText = $('command').value ? $('command').value.trim() + ' ' : baseText;
+          restarts++;
+          setStage('Continuing... tap again to stop');
+          restartTimer = setTimeout(function () { if (wantCapture) startRecognizer(); }, 250);
+          return;
         }
-        $('mic-status').textContent = gotAny ? 'Got it. Check the text, then tap Check this item' : 'Tap to speak';
+        if (wantCapture && !gotError) showMicError('Capture limit reached. Text is kept. Check it, or tap the mic to continue.', true);
+        finishCapture();
       };
       // Ignore delayed callbacks from a previous, stopped recognizer.
       ['start', 'audiostart', 'speechstart', 'speechend', 'nomatch', 'result', 'error', 'end'].forEach(function (name) {
@@ -479,17 +484,54 @@
       });
       return r;
     }
+    function armSilence() {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(function () { if (wantCapture) stopCapture(); }, 3000);
+    }
+    function finishCapture() {
+      wantCapture = false; listening = false; starting = false; rec = null;
+      clearWatchdog(); clearTimeout(stopTimer); clearTimeout(sessionTimer); clearTimeout(silenceTimer); clearTimeout(restartTimer);
+      stopWave();
+      setMicState('idle', gotAny ? 'Text ready. Check it, then tap Check this item' : 'Tap to speak');
+      $('mic').setAttribute('aria-label', 'Start voice capture');
+      if (!gotAny && !gotError && !userStopped) showMicError(heardSpeech ? 'Speech heard but no text returned. Try English (India), or type below.' : 'Heard nothing. Tap the mic and try again, or type below.', true);
+      updateSendState();
+    }
+    function startRecognizer() {
+      audioStarted = false;
+      try {
+        rec = buildRec();
+        const r = rec;
+        r.start();
+        clearWatchdog();
+        watchdog = setTimeout(function () {
+          if (rec === r && wantCapture && !audioStarted) {
+            gotError = true; wantCapture = false;
+            showMicError('Mic did not start. Allow Microphone in site settings, or type below.', true);
+            try { r.abort(); } catch (e) {}
+            finishCapture();
+          }
+        }, 5000);
+      } catch (err) {
+        gotError = true;
+        showMicError('Voice capture could not start. Check the text or type below.', true);
+        finishCapture();
+      }
+    }
     function stopCapture() {
-      userStopped = true; clearWatchdog(); clearTimeout(sessionTimer);
+      if (userStopped) return;
+      clearTimeout(stopTimer);
+      wantCapture = false; userStopped = true;
+      clearWatchdog(); clearTimeout(sessionTimer); clearTimeout(silenceTimer); clearTimeout(restartTimer);
       const r = rec;
-      if (!r) return;
-      try { r.stop(); } catch (e) {}
+      if (!r) { finishCapture(); return; }
       stopWave(); setMicState('processing', 'Finishing capture...');
+      try { r.stop(); } catch (e) {}
       stopTimer = setTimeout(function () {
         if (rec !== r) return;
         try { r.abort(); } catch (e) {}
-        r.onend();
-      }, 1500);
+        finishCapture();
+      }, 3000);
     }
 
     $('mic').addEventListener('click', async function () {
@@ -502,34 +544,19 @@
       const wasSpeaking = 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (wasSpeaking) await new Promise(function (r) { setTimeout(r, 500); });
+      if (document.hidden) { starting = false; return; }
       gotAny = false; gotError = false; userStopped = false; audioStarted = false; heardSpeech = false;
-      try {
-        rec = buildRec();
-        starting = false;
-        startedAt = Date.now();
-        stage = 'Starting mic\u2026';
-        rec.start();
-        listening = true;
-        setMicState('listening', 'Starting mic\u2026');
-        watchdog = setTimeout(function () {
-          if (listening && !audioStarted) {
-            gotError = true; userStopped = true;
-            try { rec.abort(); } catch (e) {}
-            showMicError('Mic did not start. Allow Microphone in site settings, or type below.', true);
-            if (rec) rec.onend();
-          }
-        }, 5000);
-        sessionTimer = setTimeout(function () {
-          if (!rec || !listening) return;
-          if (!gotAny) showMicError('No words received. Check your mic or connection, or type below.', true);
-          stopCapture();
-        }, 20000);
-      } catch (err) {
-        listening = false; starting = false; rec = null; stopWave();
-        setMicState('idle', 'Tap to speak');
-        showMicError('Voice capture could not start (' + (err && err.name || 'error') + '). Type below, or dictate with your keyboard mic.', true);
-      }
+      wantCapture = true; listening = true; starting = false; restarts = 0;
+      startedAt = Date.now(); stage = 'Starting mic... tap again to stop';
+      setMicState('listening', stage);
+      $('mic').setAttribute('aria-label', 'Stop voice capture');
+      updateSendState();
+      startRecognizer();
+      sessionTimer = setTimeout(function () {
+        if (wantCapture) { showMicError('60-second limit reached. Text is kept; tap the mic to continue.', true); stopCapture(); }
+      }, 60000);
     });
+    $('command').addEventListener('input', function () { if (listening) { const r = rec; wantCapture = false; finishCapture(); if (r) { try { r.abort(); } catch (e) {} } } });
     $('mic-retry').addEventListener('click', function () {
       $('mic-error').hidden = true;
       $('mic').click();
@@ -541,7 +568,7 @@
 
   /* ---------- record tab: input handling ---------- */
   function updateSendState() {
-    $('send').disabled = !$('command').value.trim();
+    $('send').disabled = listening || !$('command').value.trim();
   }
   $('command').addEventListener('input', function () {
     $('input-mode').textContent = 'typed / dictated';
@@ -602,6 +629,7 @@
     updateSendState();
     const b0 = inv.items.length, c0 = inv.cashDenoms.length;
     handle(v);
+    if (inv.pending && /^(compound|unparsed)$/.test(inv.pending.parseResult.kind)) { $('command').value = v; updateSendState(); }
     goToItemsIfAdded(b0, c0);
   });
 

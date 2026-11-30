@@ -42,6 +42,7 @@
       <button class="btn-primary" id="login-submit" type="submit">Unlock</button>
     </form>
     <button class="login-switch" id="login-switch" type="button" hidden>Use a different profile</button>
+    <button class="login-switch" id="login-cancel" type="button">Not now, keep browsing</button>
     <p class="login-note">Device-local profile. Your PIN stays on this device and is never sent anywhere.
        It keeps casual eyes off this screen; it does not protect records from someone holding this
        device. Don't reuse a real PIN.</p>
@@ -127,7 +128,7 @@
 
       <div class="transcript-card">
         <label for="command">Voice &middot; tap to correct</label>
-        <textarea id="command" rows="3" autocomplete="off"
+        <textarea id="command" rows="3" autocomplete="off" spellcheck="false"
                   placeholder="Speak, dictate with Wispr Flow, or type&hellip;"></textarea>
       </div>
       <span id="input-mode" hidden>typed</span>

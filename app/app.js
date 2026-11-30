@@ -124,7 +124,7 @@
     AUTH.mode = ids.length ? 'returning' : 'create';
     if (AUTH.mode === 'create') {
       $('login-title').textContent = 'Create your device profile';
-      $('login-sub').textContent = 'An officer profile is required before any feature. It never leaves this device.';
+      $('login-sub').textContent = 'An officer profile is needed to use a feature (mic, check, confirm, export). It never leaves this device.';
       $('login-submit').textContent = 'Create profile';
       $('pin-confirm-row').hidden = false;
       $('login-switch').hidden = true;
@@ -173,6 +173,7 @@
       $('onboarding').hidden = false;
     }
     if (!deepLinked) showTab('record');
+    toast('Signed in. Tap again to use it.');
   }
 
   $('pin-toggle').addEventListener('click', function () {
@@ -240,6 +241,20 @@
       enterApp(id, false);
     });
   });
+
+  /* ---------- lazy login: browse freely, sign in only to use a feature ---------- */
+  const FEATURE_SEL = '#mic, #mic-retry, #send, #check-total, #download-json, .confirm-btn, #spoken-total, #command';
+  function needLogin(ev) {
+    if (AUTH.currentId) return;
+    const t = ev.target && ev.target.closest ? ev.target.closest(FEATURE_SEL) : null;
+    if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if ($('login').hidden) setupLogin();
+  }
+  document.addEventListener('click', needLogin, true);
+  document.addEventListener('focusin', needLogin, true);
+  $('login-cancel').addEventListener('click', function () { clearInterval(AUTH.lockTimer); setLocked(false); });
 
   /* ---------- profile sheet / lock ---------- */
   $('profile-btn').addEventListener('click', function () { $('profile-sheet').hidden = false; });
@@ -316,6 +331,8 @@
     wave.t0 = Date.now();
     let analyser = null, data = null;
     try {
+      /* Do NOT open a second mic stream: on Android Chrome it steals the mic from SpeechRecognition. Synthetic activity bars only. */
+      throw new Error('skip-gum');
       wave.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       wave.ctx = new (window.AudioContext || window.webkitAudioContext)();
       const src = wave.ctx.createMediaStreamSource(wave.stream);
@@ -361,7 +378,7 @@
 
   if (!SR) {
     $('mic-zone').hidden = true;
-    $('waveform').hidden = true;
+    $('wave-canvas').hidden = true;
     $('mic-status').hidden = true;
     showMicError('Voice capture isn\u2019t available in this browser. Type below, or dictate with Wispr Flow, then tap "Check this item".', false);
   } else {
@@ -651,7 +668,8 @@
     enterApp(sessionId, false);
   } else {
     sessionStorage.removeItem(AUTH.SESS);
-    setupLogin();
+    // Site opens directly; the login appears only when a feature is used.
+    $('onboarding').hidden = true;
   }
   animateScreens = true;
 })();

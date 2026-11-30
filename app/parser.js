@@ -37,7 +37,7 @@
     [/\b(cash|naqd|nagad|rupaye|rupees?|paisa|paise|note|notes?)\b/i, 'cash'],
     [/\b(bike|motorcycle|scooter|scooty|car|truck|tempo|auto|tractor|vehicle|gaadi|gadi)\b/i, 'vehicle'],
     [/\b(aadhaar|aadhar|pan|licence|license|passport|diary|register|document|documents|paper|papers|card|cards|rc)\b/i, 'document'],
-    [/\b(gold|sona|silver|chandi|chain|biscuit|ring|jewellery|jewelry|gehna|necklace|kangan|bracelet|earring|watch)\b/i, 'valuable'],
+    [/\b(gold|sona|silver|chandi|chain|biscuit|ring|anguthi|angoothi|jhumka|payal|kada|mangalsutra|ghadi|jewellery|jewelry|gehna|necklace|kangan|bracelet|earring|watch)\b/i, 'valuable'],
     [/\b(mobile|phone|laptop|sim|imei|charger)\b/i, 'electronic']
   ];
 
@@ -64,7 +64,7 @@
     'मोबाइल': 'mobile', 'फोन': 'phone', 'लैपटॉप': 'laptop', 'सिम': 'sim', 'चार्जर': 'charger',
     'नकद': 'naqd', 'रुपये': 'rupaye', 'रुपए': 'rupaye', 'रुपया': 'rupaye', 'नोट': 'note', 'नोटों': 'note', 'पैसे': 'paise',
     'गोल्ड': 'gold', 'सोना': 'gold', 'सोने': 'gold', 'चांदी': 'silver', 'चाँदी': 'silver', 'सिल्वर': 'silver',
-    'बिस्कुट': 'biscuit', 'बिस्किट': 'biscuit', 'बिस्कुट्स': 'biscuit', 'चेन': 'chain', 'चैन': 'chain', 'अंगूठी': 'ring', 'गहने': 'jewellery', 'गहना': 'jewellery',
+    'बिस्कुट': 'biscuit', 'बिस्किट': 'biscuit', 'बिस्कुट्स': 'biscuit', 'चेन': 'chain', 'चैन': 'chain', 'अंगूठी': 'anguthi', 'झुमका': 'jhumka', 'मंगलसूत्र': 'mangalsutra', 'पायल': 'payal', 'कड़ा': 'kada', 'घड़ी': 'ghadi', 'गहने': 'jewellery', 'गहना': 'jewellery',
     'चोरी': 'chori', 'चुराई': 'churai', 'चुराया': 'churaya', 'लूट': 'loot', 'महिला': 'mahila', 'औरत': 'aurat', 'आदमी': 'aadmi', 'बाली': 'baali', 'कान': 'kaan', 'ने': 'ne', 'पर्स': 'purse',
     'पास': 'paas', 'कब्जे': 'kabze', 'कब्ज़े': 'kabze', 'कि': 'ki', 'कीमत': 'keemat',
     'ब्राउनशुगर': 'brown sugar', 'स्मैक': 'smack', 'अफ़ीम': 'afeem', 'भांग': 'bhang', 'भाँग': 'bhang', 'डोडा': 'doda', 'पोस्त': 'posta',
@@ -72,7 +72,7 @@
     'तमंचा': 'tamancha', 'तमंचे': 'tamancha', 'फरसा': 'farsa', 'भाला': 'bhala', 'छुरा': 'chhura', 'छुरी': 'chhura', 'कट्टा': 'katta',
     'कारतूस': 'cartridge', 'कारतुस': 'cartridge', 'बाइक': 'bike', 'मोटरसाइकिल': 'bike', 'स्कूटर': 'scooter', 'कार': 'car', 'ट्रक': 'truck', 'गाड़ी': 'gaadi',
     'आधार': 'aadhaar', 'पासपोर्ट': 'passport', 'लाइसेंस': 'licence', 'डायरी': 'diary', 'रजिस्टर': 'register', 'कागज': 'paper', 'कागज़': 'paper', 'दस्तावेज': 'document', 'दस्तावेज़': 'document',
-    'तोला': 'tola', 'पाउच': 'pouch', 'थैली': 'pouch', 'बोरी': 'bori', 'बैग': 'bag', 'पट्टी': 'strip', 'हार': 'necklace', 'कंगन': 'kangan', 'घड़ी': 'watch',
+    'तोला': 'tola', 'पाउच': 'pouch', 'थैली': 'pouch', 'बोरी': 'bori', 'बैग': 'bag', 'पट्टी': 'strip', 'हार': 'necklace', 'कंगन': 'kangan', 
     // grammar words
     'और': 'aur', 'या': 'ya', 'बरामद': 'baramad', 'हुई': 'hui', 'हुआ': 'hua', 'हुए': 'hue', 'जब्त': 'jabt',
     'ज़ब्त': 'zebt', 'मिला': 'mila', 'मिले': 'mile', 'किया': 'kiya', 'गया': 'gaya', 'है': 'hai', 'से': 'se',
@@ -221,7 +221,7 @@
         let qty = 1, assumed = true;
         if (toNumber(lead[0]) !== null) { qty = toNumber(lead[0]); assumed = false; phrase = lead.slice(1).join(' '); }
         const ac2 = autocorrectDescription(phrase.replace(FILLER, ' ').replace(/\s+/g, ' ').trim());
-        const countable = /\b(chain|ring|necklace|kangan|bracelet|earring|watch|mobile|phone|laptop|purse|wallet|bag|bike|scooter|motorcycle)\b/.test(ac2.description);
+        const countable = /\b(chain|ring|anguthi|angoothi|jhumka|payal|kada|mangalsutra|ghadi|necklace|kangan|bracelet|earring|watch|mobile|phone|laptop|purse|wallet|bag|bike|scooter|motorcycle)\b/.test(ac2.description);
         const nameOk = nm.every(function (t) { return t.length >= 2 && vocab.indexOf(t) === -1 && !CATEGORY_KEYWORDS.some(function (k) { return k[0].test(t); }); });
         if (nameOk && countable && qty > 0) {
           const cap = function (w) { return w.charAt(0).toUpperCase() + w.slice(1); };
@@ -236,6 +236,14 @@
     }
 
     // "<name> ke pass se <items>": link items to a spoken name. Name only, never verified.
+    // Several people in one statement: each "<name> ke pass se ..." chunk keeps its own person.
+    if (!singleOnly && (text.match(/ ke (?:paas|pass|kabze|kabje) se /g) || []).length > 1) {
+      const chunks = text.split(/\s+(?:aur|and)\s+(?=[a-z\u0900-\u097F]+(?: [a-z\u0900-\u097F]+)? ke (?:paas|pass|kabze|kabje) se )/);
+      const res = chunks.length > 1 ? chunks.map(function (c) { return parseItemStatement(c); }) : null;
+      const flat = res ? [].concat.apply([], res.map(function (r) { return r.kind === 'item' ? [r] : r.kind === 'multiItem' ? r.items : [null]; })) : null;
+      if (flat && flat.every(function (x) { return x && x.kind === 'item' && x.person; })) return { kind: 'multiItem', items: flat, transcript: transcript };
+      return { kind: 'compound', transcript: transcript, question: 'More than one person in one statement. Nothing added. Say each person separately: "Abdul ke pass se 3 kilo ganja aur Rahul ke pass se 2 kilo RDX" or one at a time.' };
+    }
     if (!singleOnly) {
       const pm = /^([^\d]+?) ke (?:paas|pass|kabze|kabje) se (.+)$/.exec(text);
       if (pm) {
@@ -319,7 +327,7 @@
     const ac = autocorrectDescription(rawDescription);
     const description = ac.description, corrections = ac.corrections;
 
-    if (quantity !== null && unit === null && description && (['weapon','electronic','vehicle','document'].indexOf(suggestCategory(description)) !== -1 || /\b(chain|ring|necklace|kangan|bracelet|earring|watch)\b/.test(description))) {
+    if (quantity !== null && unit === null && description && (['weapon','electronic','vehicle','document'].indexOf(suggestCategory(description)) !== -1 || /\b(chain|ring|anguthi|angoothi|jhumka|payal|kada|mangalsutra|ghadi|necklace|kangan|bracelet|earring|watch)\b/.test(description))) {
       // Countable objects (pistol, phone, laptop): a count is a piece count.
       return { kind: 'item', quantity, unit: 'piece', description, category: suggestCategory(description), transcript, corrections };
     }

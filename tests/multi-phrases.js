@@ -34,3 +34,9 @@ assert.equal(r.kind,'item');assert.equal(r.description,'earring');assert.equal(r
 r=P5.parseItemStatement('rahul ne mahila ki do chain churai');assert.equal(r.quantity,2);assert.equal(r.incident.assumedQuantity,false);
 r=P5.parseItemStatement('rahul ne mahila ka gold churai');assert.notEqual(r.kind,'item');
 console.log('theft tests passed');}
+{const P6=require('../app/parser.js');
+let r=P6.parseItemStatement('abdul ke pass se 3 kilo ganja aur rahul ke pass se 2 kilo rdx');
+assert.equal(r.kind,'multiItem');assert.equal(r.items[0].person.name,'Abdul');assert.equal(r.items[1].person.name,'Rahul');assert.equal(r.items[1].description,'rdx');
+r=P6.parseItemStatement('abdul ke pass se 3 kilo ganja rahul ke pass se 2 kilo rdx');assert.notEqual(r.kind,'multiItem');
+assert.equal(P6.parseItemStatement('ek sone ki chain aur do anguthi').kind,'multiItem');
+console.log('multi-person tests passed');}
